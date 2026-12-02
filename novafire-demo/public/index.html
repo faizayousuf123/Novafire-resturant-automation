@@ -30,7 +30,7 @@ img{max-width:100%;display:block}
 .logo svg{width:32px;height:32px}
 .logo b{font:900 22px/1 var(--display);letter-spacing:.1em}
 .logo b i{font-style:normal;color:var(--hot)}
-.links{position:relative;display:flex;gap:2px;flex:1;min-width:0;justify-content:center;overflow-x:auto;scrollbar-width:none}
+.links{position:relative;display:flex;gap:2px;flex:1;min-width:0;justify-content:safe center;overflow-x:auto;scrollbar-width:none}
 .links::-webkit-scrollbar{display:none}
 .links a{flex:none;padding:9px 18px;border-radius:999px;font-weight:700;font-size:14px;transition:.25s;color:var(--mute)}
 .links a:hover{color:var(--ink);background:rgba(13,14,18,.06)}
@@ -266,12 +266,35 @@ footer p{color:#b7b9c1;font-size:14px;margin:12px 0 0;max-width:36ch}
   .float.a{right:0}.float.b{left:0}
 }
 @media (max-width:420px){.heroctas .btn{flex:1;justify-content:center;padding:13px 10px;font-size:13px}.bagbtn span{display:none}.links a{padding:9px 13px}}
+
+/* hero buttons: compact bar under the slider */
+.herobar{display:flex;justify-content:center;gap:10px;flex-wrap:wrap;margin:14px 0 4px}
+.btn.sm{padding:9px 18px;font-size:13.5px;gap:7px}
+.btn.go{background:var(--hot);border-color:var(--hot);color:#fff}
+.btn.ord{background:var(--ink);border-color:var(--ink);color:#fff}
+.btn.ord svg{color:#25d366}
+.catsec{margin-top:30px}.sec{padding-block:clamp(20px,4vw,40px)}
+@media (max-width:860px){
+  .hero{height:auto!important}
+  .panels{position:static;display:grid!important;grid-template-columns:1fr 1fr;gap:8px;padding:0}
+  .pn,.pn.on{flex:none;aspect-ratio:4/5;min-height:0;border-radius:20px}
+  .pimg{inset:0;transform:none!important;filter:saturate(1.15) contrast(1.05) brightness(.95)!important;background-size:cover}
+  .plab{left:12px;right:10px;bottom:12px}
+  .plab h3,.pn:not(.on) .plab h3{font-size:1.25rem!important;white-space:normal}
+  .plab p{opacity:1!important;transform:none!important;font-size:12px;line-height:1.3}
+  .hero{margin-top:10px;border-radius:20px;background:transparent}
+  .banner{padding-block:44px 52px}
+  .hero canvas{display:none}
+}
+@media (min-width:600px) and (max-width:860px){.pn,.pn.on{aspect-ratio:4/3}.plab h3,.pn:not(.on) .plab h3{font-size:1.6rem!important}}
+@media (max-width:420px){.herobar{gap:8px}.btn.sm{flex:1;justify-content:center;padding:8px 6px;font-size:12.5px;white-space:nowrap;gap:5px}.btn.sm svg{width:15px;height:15px}.plab p{display:none}}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.hero h1 .l span,.btxt h1 .l span{transform:none}.bg.on{opacity:1}}
 
 .strip{background:var(--ink);color:#fff;font-size:13px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 16px}
 .strip select{background:#1b1d24;color:#fff;border:1px solid #3a3d47;border-radius:99px;padding:5px 10px;font:inherit;font-size:13px;max-width:100%}
 .strip .dot{width:9px;height:9px;border-radius:50%;display:inline-block;background:#8b8e96;margin-right:6px}.strip .dot.on{background:#2fe27a;box-shadow:0 0 8px #2fe27a}.strip .dot.off{background:var(--hot)}
 .strip a{color:var(--lime);font-weight:700}
+@media(max-width:600px){.strip{font-size:12px;gap:8px;padding:6px 12px;justify-content:space-between}.strip select{flex:1;min-width:0;max-width:60%}.strip a{display:none}#stxt{white-space:nowrap}}
 .f select{width:100%;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--ink);font:inherit;font-size:14px}
 .f .lab{font-size:12px;font-weight:700;color:var(--mute);margin:4px 0 -2px}
 [hidden]{display:none!important}
@@ -375,7 +398,7 @@ $('#links').innerHTML='<a href="#home" data-r="home">Home</a>'+CATS.map(c=>'<a h
 function footer(){$('#foot').innerHTML='<div><a class="logo" href="#home"><b>NOVA<i style="color:var(--hot)">FIRE</i></b></a><p>Fire-cooked steaks, smash burgers, stone-fired pizza and warm sweets. Order for delivery, pickup or dine-in.</p></div>'+
 '<div><h4>Menu</h4><ul>'+CATS.map(c=>'<li><a href="#'+c.id+'">'+c.name+'</a></li>').join('')+'</ul></div>'+
 '<div><h4>Contact</h4><ul><li>'+CFG.phone+'</li><li>'+CFG.email+'</li><li>'+CFG.city+'</li><li>Open '+CFG.hours+'</li><li><a href="https://'+CFG.fb+'" target="_blank" rel="noopener">Facebook: '+CFG.fb.split('/')[1]+'</a></li><li><a href="https://'+CFG.ig+'" target="_blank" rel="noopener">Instagram: '+CFG.ig.split('/')[1]+'</a></li></ul></div>'+
-'<div class="copy"><span>© 2026 NOVAFIRE. All rights reserved.</span><span>Prices in '+CUR+'.'+(LIVE?'':' Delivery fee '+money(CFG.fee)+', free above '+money(CFG.free)+'.')+'</span></div>';}
+'<div class="copy"><span>© 2026 NOVAFIRE. All rights reserved. <a href="/staff" style="text-decoration:underline">Staff app</a> · <a href="/phone" style="text-decoration:underline">WhatsApp demo phone</a></span><span>Prices in '+CUR+'.'+(LIVE?'':' Delivery fee '+money(CFG.fee)+', free above '+money(CFG.free)+'.')+'</span></div>';}
 footer();
 
 /* effects */
@@ -464,7 +487,7 @@ function dripSVG(){
 const HP=[['steaks','Steaks','Cut thick. Fired hard.',I('steak1'),'50% 58%'],['burgers','Burgers','Smashed. Stacked.',I('burger1'),'32% 55%'],['pizza','Pizza','Stone-fired. Stretched.',I('pizza3'),'50% 50%'],['sweets','Sweets','Warm. Gooey.',I('sweet2'),'50% 50%']];
 function hero(){
   return '<section class="hero" id="home" data-id="home" aria-label="NOVAFIRE"><div class="panels">'+HP.map((p,i)=>'<a class="pn'+(i===0?' on':'')+'" href="#'+p[0]+'" style="--i:'+i+'" aria-label="'+p[1]+'"><div class="pimg" style="background-image:url('+p[3]+');background-position:'+p[4]+'"></div><div class="plab"><h3>'+p[1]+'</h3><p>'+p[2]+'</p></div></a>').join('')+'</div><div class="vig"></div><canvas class="em" id="em-home"></canvas>'+
-  '<div class="heroctas"><button class="btn p" data-scroll="steaks">Explore the menu</button><a class="btn wa" href="https://wa.me/'+CFG.wa+'?text='+encodeURIComponent('Hi NOVAFIRE, I would like to place an order.')+'" target="_blank" rel="noopener">'+WAICON.replace('<svg','<svg width="18" height="18"')+' Order on WhatsApp</a></div></section>';
+  '</section><div class="herobar"><button class="btn sm go" data-scroll="steaks">Explore the menu</button><a class="btn sm ord" href="https://wa.me/'+CFG.wa+'?text='+encodeURIComponent('Hi NOVAFIRE, I would like to place an order.')+'" target="_blank" rel="noopener">'+WAICON.replace('<svg','<svg width="18" height="18"')+' Order on WhatsApp</a></div>';
 }
 function section(id){
   const c=cat(id),n=CATS.indexOf(c);
