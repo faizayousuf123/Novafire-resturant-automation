@@ -1,0 +1,15 @@
+{
+  "name": "novafire-order-automation-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Portfolio demo: restaurant order automation (orders, kitchen, dispatch, WhatsApp simulator, sandbox payments, assistant)",
+  "engines": {
+    "node": ">=22.5"
+  },
+  "scripts": {
+    "start": "node server.js",
+    "seed:reset": "node src/seed.js --reset",
+    "test": "node --test test/*.test.js"
+  }
+}

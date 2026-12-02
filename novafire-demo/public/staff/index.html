@@ -1,0 +1,626 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOVAFIRE Staff</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@600;800&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#0d0e12;--panel:#14161d;--card:#1a1c26;--line:#2a2d3a;--ink:#eceef5;--mut:#8b90a3;--lime:#c9ff3b;--hot:#ff4f1f;--blue:#5a74ff;--ok:#3ddc84;--warn:#ffb020;--r:14px}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;font-size:15px;overflow-x:hidden}
+h1,h2,h3,.disp{font-family:'Big Shoulders Display','Space Grotesk',sans-serif;letter-spacing:.02em;margin:0}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer}
+a{color:var(--lime)}
+.hide{display:none!important}
+/* header */
+header{position:sticky;top:0;z-index:20;background:rgba(13,14,18,.96);backdrop-filter:blur(8px);border-bottom:1px solid var(--line);padding:10px 16px;display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.brand{font-size:1.7rem;font-weight:800;color:var(--lime);display:flex;align-items:center;gap:8px}
+.brand small{font-family:'Space Grotesk';font-size:.7rem;color:var(--mut);letter-spacing:.12em;font-weight:500}
+.sp{flex:1}
+.dot{width:10px;height:10px;border-radius:50%;background:#555;display:inline-block}
+.dot.on{background:var(--ok);box-shadow:0 0 8px var(--ok)}.dot.off{background:var(--hot)}
+.dot.flash{animation:fl .6s 3}
+@keyframes fl{50%{transform:scale(2);background:var(--hot)}}
+.me{font-size:.85rem;color:var(--mut);display:flex;gap:8px;align-items:center}
+.me b{color:var(--ink)}
+.chip{display:inline-block;padding:2px 9px;border-radius:99px;border:1px solid var(--line);font-size:.72rem;color:var(--mut)}
+nav.tabs{display:flex;gap:6px;padding:10px 16px 0;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav.tabs button,nav.sub button{background:none;border:0;border-bottom:3px solid transparent;color:var(--mut);padding:10px 14px;font-family:'Big Shoulders Display';font-size:1.25rem;font-weight:800;letter-spacing:.04em;white-space:nowrap}
+nav.tabs button.on{color:var(--lime);border-color:var(--lime)}
+nav.sub{display:flex;gap:2px;padding:8px 16px 0;overflow-x:auto;border-bottom:1px solid var(--line)}
+nav.sub button{font-size:1rem;font-family:'Space Grotesk';font-weight:700;padding:8px 12px}
+nav.sub button.on{color:var(--ink);border-color:var(--blue)}
+main{padding:16px;max-width:1500px;margin:0 auto}
+/* controls */
+select,input[type=text],input[type=password],input[type=number],input[type=time],input[type=date],input[type=email],input[type=datetime-local],textarea{background:#0f1117;border:1px solid var(--line);border-radius:10px;padding:9px 11px;min-width:0;max-width:100%}
+textarea{width:100%;min-height:70px}
+select:focus,input:focus,textarea:focus,button:focus-visible{outline:2px solid var(--lime);outline-offset:1px}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;font-weight:700}
+.btn:hover{border-color:var(--mut)}
+.btn.pri{background:var(--lime);color:#0d0e12;border-color:var(--lime)}
+.btn.hot{background:var(--hot);border-color:var(--hot);color:#fff}
+.btn.ghost{background:none}
+.btn.sm{padding:6px 10px;font-size:.82rem}
+.btn.big{padding:16px 18px;font-size:1.1rem;width:100%}
+.btn:disabled{opacity:.5;cursor:default}
+.row{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.grow{flex:1;min-width:0}
+.mut{color:var(--mut)}
+.pill{display:inline-block;border-radius:99px;padding:3px 10px;font-size:.75rem;font-weight:700;background:#262a38}
+.pill.ok{background:rgba(61,220,132,.15);color:var(--ok)}.pill.bad{background:rgba(255,79,31,.18);color:var(--hot)}.pill.warn{background:rgba(255,176,32,.16);color:var(--warn)}.pill.blue{background:rgba(90,116,255,.18);color:#9bacff}
+/* login */
+.login{max-width:430px;margin:8vh auto;padding:0 16px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px}
+.login h1{font-size:3rem;color:var(--lime)}
+.login label{display:block;margin:12px 0 4px;color:var(--mut);font-size:.82rem}
+.login input{width:100%}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
+.chips button{border:1px solid var(--line);background:#0f1117;border-radius:99px;padding:5px 11px;font-size:.78rem}
+.chips button:hover{border-color:var(--lime)}
+/* lanes & cards */
+.lanes{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:12px;align-items:start}
+@media(max-width:1200px){.lanes{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(max-width:700px){.lanes{grid-template-columns:minmax(0,1fr)}}
+.lane h2{font-size:1.3rem;display:flex;align-items:center;gap:8px;margin:0 0 8px}
+.lane h2 .n{background:#262a38;border-radius:99px;font-family:'Space Grotesk';font-size:.8rem;padding:2px 9px}
+.lane .empty{border:1px dashed var(--line);border-radius:var(--r);padding:18px;color:var(--mut);text-align:center;font-size:.85rem}
+.cards{display:grid;gap:10px}
+.cols{display:grid;grid-template-columns:repeat(auto-fill,minmax(290px,1fr));gap:12px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:flex;flex-direction:column;gap:8px;min-width:0}
+.card.late{border-color:var(--hot);box-shadow:0 0 0 1px var(--hot) inset}
+.card .ch{display:flex;gap:8px;align-items:center;flex-wrap:wrap}
+.no{font-family:'Big Shoulders Display';font-size:1.45rem;font-weight:800;background:none;border:0;padding:0;color:var(--ink);text-decoration:underline dotted var(--mut)}
+.badge{border-radius:6px;padding:2px 8px;font-size:.72rem;font-weight:800;letter-spacing:.06em;text-transform:uppercase;background:#262a38}
+.badge.t-delivery{background:rgba(90,116,255,.2);color:#9bacff}.badge.t-pickup{background:rgba(255,176,32,.18);color:var(--warn)}.badge.t-dine_in{background:rgba(61,220,132,.15);color:var(--ok)}
+.badge.late{background:var(--hot);color:#fff}
+.items{margin:0;padding:0;list-style:none;font-size:1rem}.items li{padding:2px 0}.items b{color:var(--lime)}
+.note{background:rgba(255,176,32,.12);border:1px solid rgba(255,176,32,.4);border-radius:8px;padding:6px 9px;font-size:.88rem}
+.note.allergy{background:rgba(255,79,31,.16);border-color:var(--hot);color:#ffd2c4;font-weight:700}
+.eta{font-weight:700}.eta.late{color:var(--hot)}
+.acts{display:flex;gap:8px;flex-wrap:wrap;margin-top:2px}.acts .btn{flex:1 1 auto}
+.warnbox{background:rgba(255,79,31,.14);border:1px solid var(--hot);border-radius:8px;padding:6px 9px;font-size:.85rem;color:#ffc9b8}
+h2.sec{font-size:1.5rem;margin:18px 0 10px}
+h2.sec:first-child{margin-top:0}
+/* tables */
+.tw{overflow-x:auto;border:1px solid var(--line);border-radius:var(--r);background:var(--panel)}
+table{border-collapse:collapse;width:100%;font-size:.88rem}
+th,td{padding:9px 11px;text-align:left;border-bottom:1px solid var(--line);vertical-align:middle}
+th{color:var(--mut);font-size:.72rem;text-transform:uppercase;letter-spacing:.08em;white-space:nowrap}
+tr.click{cursor:pointer}tr.click:hover{background:#1c1f2b}
+tr:last-child td{border-bottom:0}
+/* tiles */
+.tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-bottom:14px}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:var(--r);padding:14px}
+.tile .v{font-family:'Big Shoulders Display';font-size:2.2rem;font-weight:800;color:var(--lime);line-height:1.1}
+.tile .l{color:var(--mut);font-size:.78rem;text-transform:uppercase;letter-spacing:.08em}
+.two{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}
+.att{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-bottom:1px solid var(--line)}
+.att:last-child{border:0}
+.bar{height:8px;border-radius:6px;background:#262a38;overflow:hidden;margin:4px 0 8px}.bar i{display:block;height:100%;background:var(--lime)}
+/* modal / drawer */
+.ov{position:fixed;inset:0;background:rgba(0,0,0,.65);z-index:50;display:flex;align-items:center;justify-content:center;padding:16px}
+.modal{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;width:min(520px,100%);max-height:90vh;overflow:auto}
+.modal h3{font-size:1.6rem;margin-bottom:10px}
+.modal label,.f label{display:block;color:var(--mut);font-size:.8rem;margin:10px 0 4px}
+.modal input[type=text],.modal input[type=number],.modal input[type=password],.modal input[type=email],.modal select,.modal input[type=date],.modal input[type=time],.modal input[type=datetime-local]{width:100%}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:min(560px,100%);background:var(--panel);border-left:1px solid var(--line);z-index:40;overflow:auto;padding:16px;box-shadow:-20px 0 60px rgba(0,0,0,.5)}
+.drawer h3{font-size:2rem}
+.kv{display:grid;grid-template-columns:110px 1fr;gap:4px 10px;font-size:.9rem;margin:8px 0}.kv span:nth-child(odd){color:var(--mut)}
+.tl{border-left:2px solid var(--line);margin:6px 0 6px 6px;padding-left:12px}.tl div{padding:4px 0;font-size:.85rem}
+.tl small{color:var(--mut)}
+.toasts{position:fixed;bottom:14px;left:50%;transform:translateX(-50%);z-index:90;display:grid;gap:8px;width:min(480px,calc(100% - 24px))}
+.toast{background:#22263a;border:1px solid var(--line);border-left:4px solid var(--blue);border-radius:10px;padding:11px 14px;box-shadow:0 10px 30px rgba(0,0,0,.5)}
+.toast.err{border-left-color:var(--hot)}.toast.ok{border-left-color:var(--ok)}.toast.warn{border-left-color:var(--warn)}
+.f{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:4px 14px;align-items:end}
+.f input[type=text],.f input[type=number],.f input[type=email],.f select{width:100%}
+.checks{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0}.checks label{display:flex!important;align-items:center;gap:6px;margin:0!important;color:var(--ink)!important;font-size:.9rem!important}
+.thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#222}
+.state{text-align:center;color:var(--mut);padding:40px 10px}
+.hrs{display:grid;grid-template-columns:70px repeat(2,minmax(0,1fr));gap:6px 10px;align-items:center}
+.hrs .iv{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
+.hrs input{width:100px}
+@media(max-width:600px){main{padding:12px}.hrs{grid-template-columns:50px 1fr}.hrs .iv:nth-child(3n){grid-column:2}}
+</style>
+</head>
+<body>
+<div id="app"></div>
+<div class="toasts" id="toasts"></div>
+<script>
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = (s) => String(s == null ? '' : s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const first = (n) => String(n || '').split(' ')[0];
+const S = { me: null, branches: [], branch: null, tab: null, sub: 'overview', orders: [], riders: [], es: null, timer: null, ofilter: { scope: 'active', status: '', q: '' }, nfilter: '', drawerId: null };
+
+async function api(method, path, body) {
+  const opt = { method, credentials: 'same-origin', headers: {} };
+  if (method !== 'GET') { opt.headers['Content-Type'] = 'application/json'; opt.body = JSON.stringify(body || {}); }
+  const r = await fetch(path, opt);
+  let j = null; try { j = await r.json(); } catch {}
+  if (!r.ok) { const e = new Error((j && j.error) || `Request failed (${r.status})`); e.status = r.status; throw e; }
+  return j;
+}
+function toast(msg, kind = 'ok', ms = 4500) {
+  const t = document.createElement('div'); t.className = 'toast ' + kind; t.textContent = msg;
+  $('#toasts').appendChild(t); setTimeout(() => t.remove(), ms);
+}
+async function safe(fn) {
+  try { return await fn(); }
+  catch (e) { if (e.status === 401 && S.me) { S.me = null; showLogin('Your session ended. Please sign in again.'); } else toast(e.message, 'err', 6000); }
+}
+const money = (minor, cur) => { try { return new Intl.NumberFormat('en', { style: 'currency', currency: cur || 'PKR', maximumFractionDigits: minor % 100 ? 2 : 0 }).format((minor || 0) / 100); } catch { return `${cur || ''} ${((minor || 0) / 100).toFixed(2)}`; } };
+const hasRole = (...r) => S.me && (S.me.roles.includes('admin') || r.some((x) => S.me.roles.includes(x)));
+const isAdmin = () => S.me && S.me.roles.includes('admin');
+const tfmt = (iso, tz) => { if (!iso) return '—'; try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch { return iso; } };
+const dtfmt = (iso, tz) => { if (!iso) return '—'; try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch { return iso; } };
+const TYPE = { delivery: 'Delivery', pickup: 'Pickup', dine_in: 'Dine-in' };
+const STATUS_PILL = { pending_review: 'warn', scheduled: 'blue', awaiting_payment: 'warn', confirmed: 'blue', preparing: 'warn', ready: 'ok', dispatched: 'blue', delivered: 'ok', collected: 'ok', served: 'ok', cancelled: 'bad', rejected: 'bad' };
+const spill = (s) => `<span class="pill ${STATUS_PILL[s] || ''}">${esc(String(s).replace('_', ' '))}</span>`;
+const bq = () => (S.branch ? `branch=${encodeURIComponent(S.branch.code)}` : '');
+
+/* ---------- modal ---------- */
+function modal(title, body, okLabel, handler, opts = {}) {
+  const ov = document.createElement('div'); ov.className = 'ov';
+  ov.innerHTML = `<form class="modal"><h3>${esc(title)}</h3>${body}<div class="row" style="margin-top:14px;justify-content:flex-end"><button type="button" class="btn ghost" data-x>Cancel</button><button class="btn ${opts.danger ? 'hot' : 'pri'}" type="submit">${esc(okLabel)}</button></div></form>`;
+  document.body.appendChild(ov);
+  const close = () => ov.remove();
+  $('[data-x]', ov).onclick = close;
+  ov.addEventListener('mousedown', (e) => { if (e.target === ov) close(); });
+  const f = $('form', ov);
+  f.onsubmit = async (e) => {
+    e.preventDefault();
+    const b = $('button[type=submit]', f); b.disabled = true;
+    try { await handler(f, new FormData(f)); close(); }
+    catch (err) { if (err.status === 401) { close(); S.me = null; showLogin('Your session ended. Please sign in again.'); } else toast(err.message, 'err', 6000); b.disabled = false; }
+  };
+  const inp = $('input:not([type=hidden]),textarea,select', f); if (inp) inp.focus();
+  return ov;
+}
+const reasonModal = (title, label, ok, cb, danger = true) => modal(title, `<label>${esc(label)}</label><textarea name="reason" required minlength="3" maxlength="200"></textarea>`, ok, (f, fd) => cb(String(fd.get('reason')).trim()), { danger });
+
+/* ---------- login ---------- */
+async function showLogin(msg) {
+  stopLive();
+  $('#app').innerHTML = `<div class="login"><div class="panel"><h1 class="disp">NOVAFIRE</h1><div class="mut">Staff sign-in · demo system</div>
+  <form id="lf"><label>Email</label><input type="email" name="email" autocomplete="username" required><label>Password</label><input type="password" name="password" autocomplete="current-password" required>
+  <div id="lmsg" class="warnbox ${msg ? '' : 'hide'}" style="margin-top:12px">${esc(msg || '')}</div>
+  <button class="btn pri big" style="margin-top:16px">Sign in</button></form>
+  <div id="demo" class="hide" style="margin-top:18px"><div class="mut" style="font-size:.8rem">Demo accounts (click to fill, password <b>demo1234</b>)</div><div class="chips" id="chips"></div></div></div></div>`;
+  $('#lf').onsubmit = async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try { const r = await api('POST', '/api/auth/login', { email: fd.get('email'), password: fd.get('password') }); S.me = r.staff; await startApp(); }
+    catch (err) { const m = $('#lmsg'); m.textContent = err.message; m.classList.remove('hide'); }
+  };
+  try {
+    const d = await api('GET', '/api/demo-accounts');
+    $('#demo').classList.remove('hide');
+    $('#chips').innerHTML = d.accounts.map((a) => `<button type="button" data-email="${esc(a.email)}" data-pw="${esc(d.password)}">${esc(a.name)} <span class="mut">· ${esc(a.roles.join('+'))}</span></button>`).join('');
+    $$('#chips button').forEach((b) => (b.onclick = () => { $('#lf [name=email]').value = b.dataset.email; $('#lf [name=password]').value = b.dataset.pw; }));
+  } catch {}
+}
+
+/* ---------- app shell ---------- */
+async function startApp() {
+  S.branches = await api('GET', '/api/branches');
+  S.branch = S.me.branch_id != null ? S.branches.find((b) => b.id === S.me.branch_id) : S.branches[0];
+  const tabs = tabList();
+  if (!S.tab || !tabs.find((t) => t[0] === S.tab)) S.tab = tabs[0] ? tabs[0][0] : null;
+  renderShell();
+  startLive();
+  refresh(true);
+}
+function tabList() {
+  const t = [];
+  if (hasRole('kitchen')) t.push(['kitchen', 'Kitchen']);
+  if (hasRole('dispatch')) t.push(['dispatch', 'Dispatch']);
+  if (S.me.roles.includes('rider') || isAdmin()) t.push(['rider', 'Rider']);
+  if (isAdmin()) t.push(['admin', 'Admin']);
+  return t;
+}
+function renderShell() {
+  const sel = S.me.branch_id == null
+    ? `<select id="bsel" aria-label="Branch">${S.branches.map((b) => `<option value="${esc(b.code)}" ${S.branch && b.code === S.branch.code ? 'selected' : ''}>${esc(b.code)} · ${esc(b.name)}</option>`).join('')}</select>`
+    : `<span class="chip">${esc(S.branch ? S.branch.name : '')}</span>`;
+  $('#app').innerHTML = `<header><div class="brand disp">NOVAFIRE <small>STAFF</small></div>${sel}<span class="sp"></span>
+  <span class="me"><span class="dot" id="live" title="Live updates"></span><span><b>${esc(S.me.name)}</b> ${S.me.roles.map((r) => `<span class="chip">${esc(r)}</span>`).join(' ')}</span><button class="btn sm ghost" id="out">Sign out</button></span></header>
+  <nav class="tabs">${tabList().map(([k, l]) => `<button data-tab="${k}" class="${S.tab === k ? 'on' : ''}">${l}</button>`).join('')}</nav>
+  <div id="subnav"></div><main id="view"><div class="state">Loading…</div></main>`;
+  if ($('#bsel')) $('#bsel').onchange = (e) => { S.branch = S.branches.find((b) => b.code === e.target.value); refresh(true); };
+  $('#out').onclick = async () => { try { await api('POST', '/api/auth/logout'); } catch {} S.me = null; showLogin(); };
+  $$('nav.tabs button').forEach((b) => (b.onclick = () => { S.tab = b.dataset.tab; $$('nav.tabs button').forEach((x) => x.classList.toggle('on', x === b)); refresh(true); }));
+}
+
+/* ---------- live updates ---------- */
+let rt = null;
+function startLive() {
+  stopLive();
+  try {
+    S.es = new EventSource('/api/staff/stream');
+    S.es.onopen = () => { const d = $('#live'); if (d) { d.className = 'dot on'; } };
+    S.es.onerror = () => { const d = $('#live'); if (d) d.className = 'dot off'; };
+    for (const ev of ['order', 'wa', 'ticket', 'menu']) S.es.addEventListener(ev, () => { clearTimeout(rt); rt = setTimeout(() => refresh(false), 300); });
+    S.es.addEventListener('alert', (e) => {
+      let d = {}; try { d = JSON.parse(e.data); } catch {}
+      toast(`⚠ ${d.order_no || 'An order'} is running late`, 'warn', 8000);
+      const dot = $('#live'); if (dot) { dot.classList.add('flash'); setTimeout(() => dot.classList.remove('flash'), 2000); }
+      clearTimeout(rt); rt = setTimeout(() => refresh(false), 300);
+    });
+  } catch {}
+  clearInterval(S.timer); S.timer = setInterval(() => refresh(false), 15000);
+  clearInterval(S.tick); S.tick = setInterval(updateEtas, 5000);
+}
+function stopLive() { if (S.es) S.es.close(); S.es = null; clearInterval(S.timer); clearInterval(S.tick); }
+
+async function refresh(full) {
+  if (!S.me || !S.tab) return;
+  if (document.querySelector('.ov')) return; // don't disturb an open dialog
+  await safe(async () => {
+    if (S.tab === 'admin') { await renderAdmin(full); }
+    else {
+      const sn = $('#subnav'); if (sn) sn.innerHTML = '';
+      S.orders = await api('GET', `/api/staff/orders?scope=active&${bq()}`);
+      if (S.tab === 'dispatch' && hasRole('dispatch')) { try { S.riders = await api('GET', `/api/staff/riders?${bq()}`); } catch { S.riders = []; } }
+      ({ kitchen: viewKitchen, dispatch: viewDispatch, rider: viewRider })[S.tab]();
+    }
+    if (S.drawerId) openDrawer(S.drawerId, true);
+  });
+}
+
+/* ---------- order cards ---------- */
+function etaHtml(o) {
+  if (['pending_review', 'awaiting_payment'].includes(o.status)) return '';
+  if (o.status === 'scheduled') return `<div class="eta">For ${esc(dtfmt(o.scheduled_for, o.branch && o.branch.timezone))}</div>`;
+  if (!o.eta_at) return '';
+  return `<div class="eta" data-eta="${esc(o.eta_at)}" data-tz="${esc(o.branch && o.branch.timezone)}"></div>`;
+}
+function updateEtas() {
+  $$('[data-eta]').forEach((el) => {
+    const m = Math.round((new Date(el.dataset.eta) - Date.now()) / 60000);
+    const at = tfmt(el.dataset.eta, el.dataset.tz);
+    el.classList.toggle('late', m < 0);
+    el.textContent = m >= 0 ? `⏱ ${m} min left · ETA ${at}` : `⏱ ${-m} min past ETA (${at})`;
+  });
+}
+function itemsHtml(o) { return `<ul class="items">${o.items.map((i) => `<li><b>${i.qty}×</b> ${esc(i.name)}</li>`).join('')}</ul>`; }
+function notesHtml(o) { return o.notes ? `<div class="note ${/allerg|gluten|nut|dairy|lactose/i.test(o.notes) ? 'allergy' : ''}">📝 ${esc(o.notes)}</div>` : ''; }
+function card(o, acts, extra = '') {
+  return `<div class="card ${o.is_late ? 'late' : ''}"><div class="ch"><button class="no" data-act="open" data-id="${o.id}">${esc(o.order_no)}</button><span class="badge t-${esc(o.order_type)}">${esc(TYPE[o.order_type])}</span>${o.is_late ? '<span class="badge late">Late</span>' : ''}</div>
+  <div>${esc(first(o.customer_name))}${o.table_no ? ` · Table ${esc(o.table_no)}` : ''} <span class="mut">· ${esc(o.payment_method)} ${esc(o.payment_status)}</span></div>
+  ${itemsHtml(o)}${notesHtml(o)}${etaHtml(o)}${extra}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
+}
+const B = (label, act, id, cls = '', data = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${id}" ${data}>${esc(label)}</button>`;
+const canCancel = (o) => ['pending_review', 'scheduled', 'confirmed', 'awaiting_payment'].includes(o.status) || isAdmin();
+const lateBtn = (o) => (o.is_late && ['confirmed', 'preparing', 'ready', 'dispatched'].includes(o.status) ? B('Confirm delay to customer', 'delay', o.id, 'hot sm') : '');
+
+/* ---------- kitchen ---------- */
+function viewKitchen() {
+  const lanes = [
+    ['Needs review', (o) => o.status === 'pending_review'], ['Scheduled', (o) => o.status === 'scheduled'],
+    ['Confirmed', (o) => o.status === 'confirmed'], ['Preparing', (o) => o.status === 'preparing'], ['Ready', (o) => o.status === 'ready'],
+  ];
+  const acts = (o) => {
+    const c = canCancel(o) ? B('Cancel', 'cancel', o.id, 'ghost sm') : '';
+    switch (o.status) {
+      case 'pending_review': return B('Confirm', 'tr', o.id, 'pri', 'data-to="confirmed"') + B('Reject', 'reject', o.id, 'hot') + c;
+      case 'scheduled': return B('Confirm now', 'tr', o.id, 'sm', 'data-to="confirmed"') + c;
+      case 'confirmed': return B('Start preparing', 'tr', o.id, 'pri', 'data-to="preparing"') + lateBtn(o) + c;
+      case 'preparing': return B('Mark ready', 'tr', o.id, 'pri', 'data-to="ready"') + lateBtn(o) + c;
+      case 'ready':
+        return (o.order_type === 'pickup' ? B('Collected', 'tr', o.id, 'pri', 'data-to="collected"') : o.order_type === 'dine_in' ? B('Served', 'tr', o.id, 'pri', 'data-to="served"') : '') + lateBtn(o) + c;
+      default: return '';
+    }
+  };
+  $('#view').innerHTML = `<div class="lanes">${lanes.map(([name, f]) => {
+    const list = S.orders.filter(f).sort((a, b) => a.id - b.id);
+    return `<section class="lane"><h2 class="disp">${name} <span class="n">${list.length}</span></h2><div class="cards">${list.length ? list.map((o) => card(o, acts(o), o.status === 'ready' && o.order_type === 'delivery' ? `<div class="mut">${o.rider ? 'Rider: ' + esc(o.rider.name) : '🛵 Waiting for dispatch'}</div>` : '')).join('') : '<div class="empty">Nothing here</div>'}</div></section>`;
+  }).join('')}</div>`;
+  updateEtas();
+}
+
+/* ---------- dispatch ---------- */
+function riderOptions(o) {
+  return `<option value="">— assign rider —</option>` + S.riders.map((r) => `<option value="${r.id}" ${o.rider_id === r.id ? 'selected' : ''}>${esc(r.name)} · ${esc(r.status)} · ${r.active_orders} active</option>`).join('');
+}
+function viewDispatch() {
+  const del = S.orders.filter((o) => o.order_type === 'delivery');
+  const todo = del.filter((o) => ['confirmed', 'preparing', 'ready'].includes(o.status)).sort((a, b) => (a.status === 'ready' ? -1 : 0) - (b.status === 'ready' ? -1 : 0) || a.id - b.id);
+  const out = del.filter((o) => o.status === 'dispatched');
+  const mk = (o) => {
+    const sel = `<select data-act="assign" data-id="${o.id}" aria-label="Rider">${riderOptions(o)}</select>`;
+    const warn = o.status === 'ready' && !o.rider_id ? '<div class="warnbox">⚠ Ready but no rider assigned</div>' : '';
+    const dispatch = o.status === 'ready' && o.rider_id ? B('Dispatch now', 'tr', o.id, 'pri', 'data-to="dispatched"') : '';
+    return card(o, dispatch + lateBtn(o), `<div class="mut">📍 ${esc(o.address || '')} ${o.area ? '· ' + esc(o.area) : ''}</div>${sel}${warn}`);
+  };
+  const mo = (o) => card(o, B('Mark delivered', 'tr', o.id, 'sm', 'data-to="delivered"') + lateBtn(o), `<div class="mut">📍 ${esc(o.address || '')}</div><div>🛵 ${esc(o.rider ? o.rider.name : '—')}</div>`);
+  $('#view').innerHTML = `<h2 class="sec disp">To assign &amp; dispatch <span class="mut">(${todo.length})</span></h2><div class="cols">${todo.length ? todo.map(mk).join('') : '<div class="state">No delivery orders waiting.</div>'}</div>
+  <h2 class="sec disp">Out for delivery <span class="mut">(${out.length})</span></h2><div class="cols">${out.length ? out.map(mo).join('') : '<div class="state">Nobody is out right now.</div>'}</div>
+  <h2 class="sec disp">Riders</h2><div class="tw"><table><tr><th>Name</th><th>Status</th><th>Active jobs</th><th>Phone</th></tr>${S.riders.map((r) => `<tr><td>${esc(r.name)}</td><td><span class="pill ${r.status === 'available' ? 'ok' : 'warn'}">${esc(r.status)}</span></td><td>${r.active_orders}</td><td>${esc(r.phone || '')}</td></tr>`).join('') || '<tr><td colspan="4" class="mut">No riders</td></tr>'}</table></div>`;
+  updateEtas();
+}
+
+/* ---------- rider ---------- */
+function viewRider() {
+  const mine = S.orders.filter((o) => o.rider_id === S.me.id).sort((a, b) => a.id - b.id);
+  const go = mine.filter((o) => o.status === 'dispatched'), soon = mine.filter((o) => o.status !== 'dispatched');
+  const mk = (o) => {
+    const cash = o.payment_status === 'unpaid' ? `<div class="note allergy" style="background:rgba(201,255,59,.12);border-color:var(--lime);color:var(--lime)">💵 Collect cash: <b>${esc(money(o.total, o.currency))}</b></div>` : `<div class="pill ok" style="align-self:flex-start">Paid · ${esc(o.payment_method)}</div>`;
+    return `<div class="card ${o.is_late ? 'late' : ''}"><div class="ch"><b class="no" style="text-decoration:none">${esc(o.order_no)}</b>${o.is_late ? '<span class="badge late">Late</span>' : ''}</div>
+    <div style="font-size:1.25rem;font-weight:700">${esc(o.customer_name)}</div>
+    <div>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>
+    <div>📍 ${esc(o.address || '')}${o.area ? ' · ' + esc(o.area) : ''}</div>
+    ${itemsHtml(o)}${notesHtml(o)}${cash}${etaHtml(o)}
+    ${o.status === 'dispatched' ? `<button class="btn pri big" data-act="tr" data-id="${o.id}" data-to="delivered">Mark delivered</button>` : `<div class="mut">Status: ${spill(o.status)} — wait for dispatch</div>`}</div>`;
+  };
+  $('#view').innerHTML = `<h2 class="sec disp">My deliveries <span class="mut">(${go.length})</span></h2><div class="cols">${go.length ? go.map(mk).join('') : '<div class="state">No deliveries on you right now.</div>'}</div>
+  ${soon.length ? `<h2 class="sec disp">Coming up (${soon.length})</h2><div class="cols">${soon.map(mk).join('')}</div>` : ''}`;
+  updateEtas();
+}
+
+/* ---------- actions (delegated) ---------- */
+async function transition(id, to, reason) {
+  return safe(async () => { await api('POST', `/api/staff/orders/${id}/transition`, { to, reason }); toast(`Order moved to ${to.replace('_', ' ')}`, 'ok', 2500); await refresh(false); });
+}
+document.addEventListener('click', (e) => {
+  const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT') return;
+  const id = Number(b.dataset.id), act = b.dataset.act;
+  if (act === 'open') return openDrawer(id);
+  if (act === 'tr') return transition(id, b.dataset.to);
+  if (act === 'reject') return reasonModal('Reject order', 'Reason shown to the customer', 'Reject order', (r) => transition(id, 'rejected', r));
+  if (act === 'cancel') return reasonModal('Cancel order', 'Reason shown to the customer', 'Cancel order', (r) => transition(id, 'cancelled', r));
+  if (act === 'delay') return modal('Confirm delay to customer', `<div class="mut">This sends the customer a WhatsApp delay notice with the new ETA.</div><label>Extra minutes (5–120)</label><input type="number" name="m" min="5" max="120" value="15" required>`, 'Send delay notice',
+    async (f, fd) => { await api('POST', `/api/staff/orders/${id}/delay`, { minutes: Number(fd.get('m')) }); toast('Delay confirmed and customer notified', 'ok'); await refresh(false); });
+  if (act === 'close-drawer') return closeDrawer();
+  if (act === 'retry') return safe(async () => { await api('POST', `/api/admin/notifications/${id}/retry`); toast('Message re-queued'); loadNotifs(); });
+});
+document.addEventListener('change', (e) => {
+  const s = e.target.closest('select[data-act="assign"]'); if (!s || !s.value) return;
+  safe(async () => { await api('POST', `/api/staff/orders/${s.dataset.id}/assign`, { rider_id: Number(s.value) }); toast('Rider assigned', 'ok', 2500); await refresh(false); });
+});
+
+/* ---------- drawer ---------- */
+function closeDrawer() { S.drawerId = null; const d = $('#drawer'); if (d) d.remove(); }
+async function openDrawer(id, quiet) {
+  S.drawerId = id;
+  let o;
+  try { o = await api('GET', `/api/staff/orders/${id}`); } catch (e) { if (!quiet) toast(e.message, 'err'); closeDrawer(); return; }
+  let riders = [];
+  if (o.order_type === 'delivery' && hasRole('dispatch') && ['confirmed', 'preparing', 'ready'].includes(o.status)) { try { riders = await api('GET', `/api/staff/riders?branch=${encodeURIComponent(o.branch.code)}`); } catch {} }
+  S.riders = riders.length ? riders : S.riders;
+  const tz = o.branch.timezone;
+  const acts = [];
+  const T = (label, to, cls = '') => acts.push(`<button class="btn ${cls}" data-act="tr" data-id="${o.id}" data-to="${to}">${label}</button>`);
+  if (o.status === 'pending_review') { T('Confirm', 'confirmed', 'pri'); acts.push(B('Reject', 'reject', o.id, 'hot')); }
+  if (o.status === 'scheduled') T('Confirm now', 'confirmed');
+  if (o.status === 'confirmed') T('Start preparing', 'preparing', 'pri');
+  if (o.status === 'preparing') T('Mark ready', 'ready', 'pri');
+  if (o.status === 'ready') { if (o.order_type === 'pickup') T('Collected', 'collected', 'pri'); if (o.order_type === 'dine_in') T('Served', 'served', 'pri'); if (o.order_type === 'delivery' && o.rider_id) T('Dispatch', 'dispatched', 'pri'); }
+  if (o.status === 'dispatched') T('Mark delivered', 'delivered', 'pri');
+  if (['confirmed', 'preparing', 'ready', 'dispatched'].includes(o.status)) acts.push(B('Confirm delay…', 'delay', o.id, ''));
+  if (!['delivered', 'collected', 'served', 'cancelled', 'rejected'].includes(o.status)) acts.push(B('Cancel order', 'cancel', o.id, 'ghost'));
+  const rs = riders.length ? `<label class="mut" style="display:block;margin:10px 0 4px;font-size:.8rem">Rider</label><select data-act="assign" data-id="${o.id}" style="width:100%">${riderOptions(o)}</select>` : '';
+  let d = $('#drawer'); if (!d) { d = document.createElement('aside'); d.id = 'drawer'; d.className = 'drawer'; document.body.appendChild(d); }
+  d.innerHTML = `<div class="row"><h3 class="disp grow">${esc(o.order_no)}</h3><button class="btn sm ghost" data-act="close-drawer">✕ Close</button></div>
+  <div class="row">${spill(o.status)} <span class="badge t-${esc(o.order_type)}">${esc(TYPE[o.order_type])}</span>${o.is_late ? '<span class="badge late">Late</span>' : ''}<span class="chip">${esc(o.branch.name)}</span></div>
+  <div class="kv"><span>Customer</span><span>${esc(o.customer_name)}</span><span>Phone</span><span>${esc(o.phone)}</span>${o.address ? `<span>Address</span><span>${esc(o.address)} ${o.area ? '· ' + esc(o.area) : ''}</span>` : ''}${o.table_no ? `<span>Table</span><span>${esc(o.table_no)}</span>` : ''}
+  <span>Payment</span><span>${esc(o.payment_method)} · ${esc(o.payment_status)}</span><span>ETA</span><span>${esc(tfmt(o.eta_at, tz))}${o.scheduled_for ? ' · scheduled ' + esc(dtfmt(o.scheduled_for, tz)) : ''}</span><span>Rider</span><span>${o.rider ? esc(o.rider.name) + ' · ' + esc(o.rider.phone || '') : '—'}</span>${o.cancel_reason || o.reject_reason ? `<span>Reason</span><span>${esc(o.cancel_reason || o.reject_reason)}</span>` : ''}</div>
+  ${notesHtml(o)}
+  <div class="tw" style="margin:10px 0"><table>${o.items.map((i) => `<tr><td>${i.qty}× ${esc(i.name)}</td><td style="text-align:right">${esc(money(i.line_total, o.currency))}</td></tr>`).join('')}
+  <tr><td class="mut">Subtotal</td><td style="text-align:right">${esc(money(o.subtotal, o.currency))}</td></tr><tr><td class="mut">Delivery</td><td style="text-align:right">${esc(money(o.delivery_fee, o.currency))}</td></tr><tr><td class="mut">Tax</td><td style="text-align:right">${esc(money(o.tax, o.currency))}</td></tr><tr><td><b>Total</b></td><td style="text-align:right"><b>${esc(money(o.total, o.currency))}</b></td></tr></table></div>
+  ${rs}<div class="acts" style="margin:12px 0">${acts.join('')}</div>
+  <h3 class="disp" style="font-size:1.3rem;margin-top:14px">Timeline</h3><div class="tl">${o.events.map((e) => `<div><b>${esc(e.to_status || '')}</b> <small>${esc(dtfmt(e.at, tz))} · ${esc(e.actor_name || e.actor_type)}</small>${e.note ? `<br><span class="mut">${esc(e.note)}</span>` : ''}</div>`).join('')}</div>
+  <h3 class="disp" style="font-size:1.3rem;margin-top:14px">WhatsApp messages</h3>
+  ${o.messages.length ? `<div class="tw"><table><tr><th>Message</th><th>Status</th></tr>${o.messages.map((m) => `<tr><td><b>${esc(m.template || m.kind)}</b><br><span class="mut">${esc(m.body)}</span></td><td>${waPill(m.status)}<br><small class="mut">tries ${m.attempts}</small>${m.last_error ? `<br><small style="color:var(--hot)">${esc(m.last_error)}</small>` : ''}</td></tr>`).join('')}</table></div>` : '<div class="mut">None yet.</div>'}`;
+}
+const waPill = (s) => `<span class="pill ${{ sent: 'blue', delivered: 'ok', read: 'ok', failed: 'bad', queued: 'warn', received: '' }[s] || ''}">${esc(s)}</span>`;
+
+/* ---------- admin ---------- */
+const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['tickets', 'Tickets'], ['payments', 'Payments'], ['audit', 'Audit log']];
+const AUTO = new Set(['overview', 'orders', 'notifs', 'tickets', 'payments']);
+async function renderAdmin(full) {
+  const sn = $('#subnav');
+  if (full || !sn.innerHTML) {
+    sn.innerHTML = `<nav class="sub">${SUBS.map(([k, l]) => `<button data-sub="${k}" class="${S.sub === k ? 'on' : ''}">${l}</button>`).join('')}</nav>`;
+    $$('#subnav button').forEach((b) => (b.onclick = () => { S.sub = b.dataset.sub; $$('#subnav button').forEach((x) => x.classList.toggle('on', x === b)); renderAdmin(true); }));
+  }
+  if (full) { $('#view').innerHTML = '<div class="state">Loading…</div>'; await ADMIN[S.sub].render(); }
+  else if (AUTO.has(S.sub)) await ADMIN[S.sub].load();
+}
+const empty = (t) => `<div class="state">${esc(t)}</div>`;
+const bId = () => S.branch.id;
+
+const ADMIN = {};
+ADMIN.overview = {
+  async render() { await this.load(); },
+  async load() {
+    const d = await api('GET', `/api/admin/dashboard?${bq()}`);
+    $('#view').innerHTML = d.map((x) => {
+      const cur = x.branch.currency, t = x.today, st = x.branch.status;
+      const maxType = Math.max(1, ...Object.values(t.by_type));
+      const KIND = { late: 'bad', review: 'warn', unassigned: 'warn', whatsapp: 'bad', whatsapp_retry: 'warn', stock: 'warn', ticket: 'blue', payment: 'warn' };
+      return `<div class="row" style="margin-bottom:12px"><h2 class="disp" style="font-size:2rem">${esc(x.branch.name)}</h2><span class="pill ${st.open ? 'ok' : 'bad'}">${st.open ? 'Open' : 'Closed'}${st.reason && st.reason !== 'hours' ? ' · ' + esc(st.reason.replace('_', ' ')) : ''}</span><span class="mut">${st.open ? (st.closesLabel ? 'closes ' + esc(st.closesLabel) : '') : (st.nextOpenLabel ? 'opens ' + esc(st.nextOpenLabel) : '')}</span></div>
+      <div class="tiles"><div class="tile"><div class="v">${t.orders}</div><div class="l">Orders today</div></div><div class="tile"><div class="v">${esc(money(t.revenue, cur))}</div><div class="l">Revenue (completed)</div></div><div class="tile"><div class="v">${esc(money(t.avg_order, cur))}</div><div class="l">Avg order</div></div><div class="tile"><div class="v">${x.attention.length}</div><div class="l">Need attention</div></div></div>
+      <div class="two"><div class="panel"><h3 class="disp" style="font-size:1.4rem;margin-bottom:6px">Needs attention</h3>${x.attention.length ? x.attention.map((a) => `<div class="att"><span class="pill ${KIND[a.kind] || ''}">${esc(a.kind.replace('_', ' '))}</span><span>${a.order_id ? `<button class="no" style="font-size:1rem;font-family:inherit" data-act="open" data-id="${a.order_id}">${esc(a.order_no)}</button> ` : ''}${esc(a.text)}</span></div>`).join('') : '<div class="mut">All clear ✔</div>'}</div>
+      <div class="panel"><h3 class="disp" style="font-size:1.4rem;margin-bottom:6px">By type</h3>${Object.entries(t.by_type).map(([k, v]) => `<div>${esc(TYPE[k] || k)} <b>${v}</b></div><div class="bar"><i style="width:${(v / maxType) * 100}%"></i></div>`).join('') || '<div class="mut">No orders yet today.</div>'}
+      <h3 class="disp" style="font-size:1.4rem;margin:10px 0 6px">By status</h3><div class="row">${Object.entries(t.by_status).map(([k, v]) => `${spill(k)} <b>${v}</b>`).join(' ') || '<span class="mut">—</span>'}</div></div>
+      <div class="panel"><h3 class="disp" style="font-size:1.4rem;margin-bottom:6px">Top items today</h3>${t.top_items.length ? `<table>${t.top_items.map((i) => `<tr><td>${esc(i.name)}</td><td>${i.qty}×</td><td style="text-align:right">${esc(money(i.revenue, cur))}</td></tr>`).join('')}</table>` : '<div class="mut">No sales yet.</div>'}</div></div>`;
+    }).join('');
+  },
+};
+
+ADMIN.orders = {
+  async render() {
+    const f = S.ofilter;
+    $('#view').innerHTML = `<div class="row" style="margin-bottom:12px"><select id="osc"><option value="active">Active</option><option value="done">Finished</option><option value="all">All</option></select>
+    <select id="ost"><option value="">Any status</option>${Object.keys(STATUS_PILL).map((s) => `<option value="${s}">${s.replace('_', ' ')}</option>`).join('')}</select>
+    <input type="text" id="oq" placeholder="Search order no, phone, name…" class="grow"><button class="btn" id="orf">Refresh</button></div><div id="olist"></div>`;
+    $('#osc').value = f.scope; $('#ost').value = f.status; $('#oq').value = f.q;
+    let t; const go = () => { f.scope = $('#osc').value; f.status = $('#ost').value; f.q = $('#oq').value.trim(); safe(() => this.load()); };
+    $('#osc').onchange = go; $('#ost').onchange = go; $('#orf').onclick = go; $('#oq').oninput = () => { clearTimeout(t); t = setTimeout(go, 350); };
+    await this.load();
+  },
+  async load() {
+    const f = S.ofilter, el = $('#olist'); if (!el) return;
+    const p = new URLSearchParams({ scope: f.scope }); if (f.status) p.set('status', f.status); if (f.q) p.set('q', f.q); if (S.branch) p.set('branch', S.branch.code);
+    const rows = await api('GET', `/api/staff/orders?${p}`);
+    el.innerHTML = rows.length ? `<div class="tw"><table><tr><th>Order</th><th>Type</th><th>Status</th><th>Customer</th><th>Total</th><th>Payment</th><th>Placed</th></tr>${rows.map((o) => `<tr class="click" data-act="open" data-id="${o.id}"><td><b>${esc(o.order_no)}</b> ${o.is_late ? '<span class="badge late">Late</span>' : ''}</td><td>${esc(TYPE[o.order_type])}</td><td>${spill(o.status)}</td><td>${esc(o.customer_name)}<br><span class="mut">${esc(o.phone)}</span></td><td>${esc(money(o.total, o.currency))}</td><td>${esc(o.payment_method)} · ${esc(o.payment_status)}</td><td>${esc(dtfmt(o.created_at, o.branch.timezone))}</td></tr>`).join('')}</table></div>` : empty('No orders match.');
+  },
+};
+
+ADMIN.menu = {
+  async render() {
+    const d = await api('GET', `/api/admin/menu?branch=${encodeURIComponent(S.branch.code)}`);
+    const cur = d.branch.currency;
+    $('#view').innerHTML = `<div class="mut" style="margin-bottom:10px">Changes save instantly. Leave stock empty to stop tracking it. Prices are in ${esc(cur)}.</div><div class="tw"><table><tr><th></th><th>Item</th><th>Available</th><th>Stock</th><th>Price (${esc(cur)})</th></tr>${d.items.map((i) => `<tr data-item="${i.id}"><td><img class="thumb" src="/${esc(i.image || '')}" alt=""></td><td><b>${esc(i.name)}</b><br><span class="mut">${esc(i.category)}</span>${i.available && i.stock != null && i.stock <= i.low_stock_at ? ' <span class="pill warn">low</span>' : ''}${i.stock === 0 ? ' <span class="pill bad">sold out</span>' : ''}</td>
+    <td><input type="checkbox" data-f="available" ${i.available ? 'checked' : ''} style="width:22px;height:22px"></td><td><input type="number" data-f="stock" min="0" value="${i.stock == null ? '' : i.stock}" style="width:90px" placeholder="∞"></td><td><input type="number" data-f="price" min="0" step="0.01" value="${(i.price / 100).toFixed(2)}" style="width:110px"></td></tr>`).join('')}</table></div>`;
+    $$('#view [data-f]').forEach((inp) => (inp.onchange = () => {
+      const id = inp.closest('tr').dataset.item, f = inp.dataset.f; let v;
+      if (f === 'available') v = inp.checked; else if (f === 'stock') v = inp.value === '' ? null : Number(inp.value); else v = Math.round(Number(inp.value) * 100);
+      safe(async () => { await api('PATCH', `/api/admin/menu/${d.branch.id}/${id}`, { [f]: v }); toast('Saved', 'ok', 1500); });
+    }));
+  },
+};
+
+const DAYS = [[1, 'Mon'], [2, 'Tue'], [3, 'Wed'], [4, 'Thu'], [5, 'Fri'], [6, 'Sat'], [0, 'Sun']];
+ADMIN.hours = {
+  async render() {
+    const b = await api('GET', `/api/admin/branches/${bId()}`);
+    const st = b.status, mo = b.manual_override;
+    const wk = Object.fromEntries(b.weekly.map((w) => [w.weekday, w.intervals]));
+    $('#view').innerHTML = `<div class="panel" style="margin-bottom:14px"><div class="row"><h3 class="disp" style="font-size:1.6rem">Right now</h3><span class="pill ${st.open ? 'ok' : 'bad'}">${st.open ? 'Open' : 'Closed'}</span><span class="mut">${esc(st.reason || '')}${st.note ? ' · ' + esc(st.note) : ''} · ${esc(b.timezone)}</span>${mo ? `<span class="pill warn">Manual ${esc(mo.mode)} active${mo.until ? ' until ' + esc(dtfmt(mo.until, b.timezone)) : ''}</span>` : ''}</div>
+    <div class="f" style="margin-top:8px"><div><label>Reason</label><input type="text" id="clr" placeholder="e.g. Gas outage"></div><div><label>Until (optional)</label><input type="datetime-local" id="clu"></div></div>
+    <div class="acts" style="margin-top:10px"><button class="btn hot" data-cl="closed">Close now</button><button class="btn" data-cl="open">Force open</button><button class="btn ghost" data-cl="clear">Back to timetable</button></div></div>
+    <div class="panel" style="margin-bottom:14px"><h3 class="disp" style="font-size:1.6rem;margin-bottom:8px">Weekly timetable <span class="mut" style="font-size:.9rem;font-family:'Space Grotesk'">(branch local time; a close earlier than open means after midnight; leave blank = closed)</span></h3>
+    <div class="hrs">${DAYS.map(([wd, nm]) => { const iv = wk[wd] || []; return `<b>${nm}</b>` + [0, 1].map((i) => `<div class="iv"><input type="time" data-o="${wd}_${i}" value="${esc(iv[i] ? iv[i].open : '')}"><span>–</span><input type="time" data-c="${wd}_${i}" value="${esc(iv[i] ? iv[i].close : '')}"></div>`).join(''); }).join('')}</div>
+    <div style="margin-top:12px"><button class="btn pri" id="hsave">Save timetable</button></div></div>
+    <div class="panel"><h3 class="disp" style="font-size:1.6rem;margin-bottom:8px">Holidays &amp; special days</h3>
+    <div class="f"><div><label>Date</label><input type="date" id="ovd"></div><div><label>Reason</label><input type="text" id="ovr" placeholder="Eid, private event…"></div><div><label>Type</label><select id="ovt"><option value="closed">Closed all day</option><option value="special">Special hours</option></select></div><div><label>Open</label><input type="time" id="ovo"></div><div><label>Close</label><input type="time" id="ovc"></div></div>
+    <div style="margin:10px 0"><button class="btn pri" id="ovadd">Add override</button></div>
+    ${b.overrides.length ? `<div class="tw"><table><tr><th>Date</th><th>What</th><th>Reason</th><th></th></tr>${b.overrides.map((o) => `<tr><td>${esc(o.date)}</td><td>${o.closed ? 'Closed' : esc(o.open + '–' + o.close)}</td><td>${esc(o.reason || '')}</td><td><button class="btn sm ghost" data-ovdel="${o.id}">Delete</button></td></tr>`).join('')}</table></div>` : '<div class="mut">No overrides.</div>'}</div>`;
+    $$('[data-cl]').forEach((x) => (x.onclick = () => safe(async () => {
+      const u = $('#clu').value; await api('POST', `/api/admin/branches/${bId()}/closure`, { mode: x.dataset.cl, reason: $('#clr').value, until: u ? new Date(u).toISOString() : undefined });
+      toast('Branch status updated'); this.render();
+    })));
+    $('#hsave').onclick = () => safe(async () => {
+      const weekly = DAYS.map(([wd]) => ({ weekday: wd, intervals: [0, 1].map((i) => ({ open: $(`[data-o="${wd}_${i}"]`).value, close: $(`[data-c="${wd}_${i}"]`).value })).filter((x) => x.open && x.close) }));
+      await api('PUT', `/api/admin/branches/${bId()}/hours`, { weekly }); toast('Timetable saved'); this.render();
+    });
+    $('#ovadd').onclick = () => safe(async () => {
+      const closed = $('#ovt').value === 'closed';
+      await api('POST', `/api/admin/branches/${bId()}/overrides`, { date: $('#ovd').value, closed, open: $('#ovo').value, close: $('#ovc').value, reason: $('#ovr').value }); toast('Override saved'); this.render();
+    });
+    $$('[data-ovdel]').forEach((x) => (x.onclick = () => safe(async () => { await api('DELETE', `/api/admin/overrides/${x.dataset.ovdel}`); toast('Deleted'); this.render(); })));
+  },
+};
+
+const METHODS = [['cod', 'Cash'], ['card', 'Card (sandbox)'], ['jazzcash', 'JazzCash (sandbox)'], ['easypaisa', 'Easypaisa (sandbox)']];
+const major = (m) => (m == null ? '' : (m / 100).toString());
+ADMIN.settings = {
+  async render() {
+    const b = await api('GET', `/api/admin/branches/${bId()}`), s = b.settings;
+    const chk = (k, l) => `<label><input type="checkbox" name="${k}" ${s[k] ? 'checked' : ''}> ${l}</label>`;
+    $('#view').innerHTML = `<form id="bf" class="panel" style="margin-bottom:14px"><h3 class="disp" style="font-size:1.6rem">${esc(b.name)} <span class="mut" style="font-size:1rem">${esc(b.currency)} · ${esc(b.timezone)} · +${esc(b.dial_code || '')}</span></h3>
+    <div class="f"><div><label>Name</label><input type="text" name="name" value="${esc(b.name)}"></div><div><label>Phone</label><input type="text" name="phone" value="${esc(b.phone || '')}"></div><div><label>WhatsApp number</label><input type="text" name="wa_number" value="${esc(b.wa_number || '')}"></div><div><label>Address</label><input type="text" name="address" value="${esc(b.address || '')}"></div>
+    <div><label>Tax %</label><input type="number" name="tax_percent" step="0.001" min="0" value="${esc(b.tax_percent)}"></div><div><label>WhatsApp language</label><select name="language"><option value="en" ${b.language === 'en' ? 'selected' : ''}>English</option><option value="ur" ${b.language === 'ur' ? 'selected' : ''}>اردو (Urdu)</option></select></div>
+    <div><label>Delivery mode</label><select name="delivery_mode"><option value="area" ${s.delivery_mode === 'area' ? 'selected' : ''}>By named area</option><option value="radius" ${s.delivery_mode === 'radius' ? 'selected' : ''}>By radius (km)</option></select></div>
+    <div><label>Kitchen capacity (orders)</label><input type="number" name="kitchen_capacity" min="1" value="${esc(s.kitchen_capacity || 6)}"></div><div><label>Late grace (min)</label><input type="number" name="late_grace_minutes" min="0" value="${esc(s.late_grace_minutes ?? 5)}"></div><div><label>Auto delay minutes</label><input type="number" name="auto_delay_minutes" min="5" max="120" value="${esc(s.auto_delay_minutes || 10)}"></div></div>
+    <div class="checks" style="margin-top:10px">${chk('accept_orders', 'Accepting orders').replace('checked', s.accept_orders === false ? '' : 'checked')}${chk('scheduled_orders_enabled', 'Scheduled orders')}${chk('auto_delay_notify', 'Auto-send delay notices when late (otherwise staff confirm)')}</div>
+    <label class="mut" style="font-size:.8rem">Payment methods</label><div class="checks">${METHODS.map(([k, l]) => `<label><input type="checkbox" name="pm" value="${k}" ${(s.payment_methods || []).includes(k) ? 'checked' : ''}> ${l}</label>`).join('')}</div>
+    <button class="btn pri">Save settings</button></form>
+    <div class="row" style="margin:16px 0 8px"><h3 class="disp" style="font-size:1.6rem">Delivery zones</h3><span class="sp"></span><button class="btn sm pri" id="zadd">+ Add zone</button></div>
+    ${b.zones.length ? `<div class="tw"><table><tr><th>Name</th><th>Kind</th><th>Radius</th><th>Fee</th><th>Min order</th><th>Free over</th><th>ETA</th><th></th><th></th></tr>${b.zones.map((z) => `<tr><td>${esc(z.name)} ${z.active ? '' : '<span class="pill bad">off</span>'}</td><td>${esc(z.kind)}</td><td>${z.radius_km != null ? esc(z.radius_km) + ' km' : '—'}</td><td>${esc(money(z.fee, b.currency))}</td><td>${esc(money(z.min_order, b.currency))}</td><td>${z.free_over != null ? esc(money(z.free_over, b.currency)) : '—'}</td><td>${z.eta_minutes} min</td><td><button class="btn sm" data-zedit="${z.id}">Edit</button></td><td><button class="btn sm ghost" data-zdel="${z.id}">Delete</button></td></tr>`).join('')}</table></div><div class="mut" style="margin-top:6px;font-size:.82rem">Only zones matching the branch's delivery mode are used at checkout.</div>` : empty('No zones yet.')}
+    <div class="row" style="margin:22px 0 8px"><h3 class="disp" style="font-size:1.6rem">Add a branch (new country / city)</h3></div>
+    <form id="nbf" class="panel"><div class="f"><div><label>Code (3 letters)</label><input type="text" name="code" maxlength="3" required></div><div><label>Name</label><input type="text" name="name" required></div><div><label>Country (ISO)</label><input type="text" name="country" maxlength="2" placeholder="GB"></div><div><label>Currency</label><input type="text" name="currency" maxlength="3" placeholder="GBP" required></div><div><label>Time zone</label><input type="text" name="timezone" placeholder="Europe/London" required></div><div><label>Dial code</label><input type="text" name="dial_code" placeholder="44" required></div><div><label>Tax %</label><input type="number" name="tax_percent" step="0.001" value="0"></div><div><label>Language</label><select name="language"><option value="en">English</option><option value="ur">اردو</option></select></div><div><label>Address</label><input type="text" name="address"></div></div><div style="margin-top:10px"><button class="btn">Create branch</button> <span class="mut">Starts with 11:00–23:00 hours and all items switched off until you price them.</span></div></form>`;
+    $('#bf').onsubmit = (e) => { e.preventDefault(); safe(async () => {
+      const fd = new FormData(e.target), g = (k) => fd.get(k);
+      const settings = { accept_orders: fd.has('accept_orders'), scheduled_orders_enabled: fd.has('scheduled_orders_enabled'), auto_delay_notify: fd.has('auto_delay_notify'), payment_methods: fd.getAll('pm'), delivery_mode: g('delivery_mode'), kitchen_capacity: Number(g('kitchen_capacity')), late_grace_minutes: Number(g('late_grace_minutes')), auto_delay_minutes: Number(g('auto_delay_minutes')) };
+      await api('PATCH', `/api/admin/branches/${bId()}`, { name: g('name'), phone: g('phone'), wa_number: g('wa_number'), address: g('address'), tax_percent: Number(g('tax_percent')), language: g('language'), settings });
+      toast('Settings saved'); S.branches = await api('GET', '/api/branches'); S.branch = S.branches.find((x) => x.id === S.branch.id); this.render();
+    }); };
+    const zoneForm = (z, kind) => `${z ? '' : `<label>Kind</label><select name="kind"><option value="area" ${kind === 'area' ? 'selected' : ''}>Named area</option><option value="radius" ${kind === 'radius' ? 'selected' : ''}>Radius (km)</option></select>`}<label>Name</label><input type="text" name="name" required value="${esc(z ? z.name : '')}">
+      <label>Radius km (radius zones)</label><input type="number" name="radius_km" step="0.1" min="0" value="${esc(z && z.radius_km != null ? z.radius_km : '')}"><label>Fee (${esc(b.currency)})</label><input type="number" name="fee" step="0.01" min="0" value="${major(z ? z.fee : 0)}">
+      <label>Minimum order</label><input type="number" name="min_order" step="0.01" min="0" value="${major(z ? z.min_order : 0)}"><label>Free delivery over (blank = never)</label><input type="number" name="free_over" step="0.01" min="0" value="${major(z ? z.free_over : null)}"><label>ETA minutes</label><input type="number" name="eta_minutes" min="1" max="240" value="${z ? z.eta_minutes : 25}">${z ? `<div class="checks"><label><input type="checkbox" name="active" ${z.active ? 'checked' : ''}> Active</label></div>` : ''}`;
+    const zbody = (fd) => ({ name: fd.get('name'), radius_km: fd.get('radius_km') === '' ? undefined : Number(fd.get('radius_km')), fee: Math.round(Number(fd.get('fee') || 0) * 100), min_order: Math.round(Number(fd.get('min_order') || 0) * 100), free_over: fd.get('free_over') === '' ? null : Math.round(Number(fd.get('free_over')) * 100), eta_minutes: Number(fd.get('eta_minutes')) });
+    $('#zadd').onclick = () => modal('Add delivery zone', zoneForm(null, s.delivery_mode), 'Add zone', async (f, fd) => { await api('POST', `/api/admin/branches/${bId()}/zones`, { kind: fd.get('kind'), ...zbody(fd) }); toast('Zone added'); this.render(); });
+    $$('[data-zedit]').forEach((x) => (x.onclick = () => { const z = b.zones.find((q) => q.id === Number(x.dataset.zedit)); modal('Edit zone', zoneForm(z), 'Save', async (f, fd) => { await api('PATCH', `/api/admin/zones/${z.id}`, { ...zbody(fd), active: fd.has('active') }); toast('Zone saved'); this.render(); }); }));
+    $$('[data-zdel]').forEach((x) => (x.onclick = () => modal('Delete zone?', '<div class="mut">This cannot be undone.</div>', 'Delete', async () => { await api('DELETE', `/api/admin/zones/${x.dataset.zdel}`); toast('Zone deleted'); this.render(); }, { danger: true })));
+    $('#nbf').onsubmit = (e) => { e.preventDefault(); safe(async () => {
+      const fd = new FormData(e.target), o = Object.fromEntries(fd.entries()); o.tax_percent = Number(o.tax_percent) || 0;
+      await api('POST', '/api/admin/branches', o); toast('Branch created. Price its menu next.'); S.branches = await api('GET', '/api/branches');
+      if ($('#bsel')) $('#bsel').innerHTML = S.branches.map((x) => `<option value="${esc(x.code)}" ${x.code === S.branch.code ? 'selected' : ''}>${esc(x.code)} · ${esc(x.name)}</option>`).join('');
+      e.target.reset();
+    }); };
+  },
+};
+
+ADMIN.staff = {
+  async render() {
+    const list = await api('GET', '/api/admin/staff');
+    const RL = ['admin', 'kitchen', 'dispatch', 'rider'];
+    const roleBoxes = (sel = []) => `<div class="checks">${RL.map((r) => `<label><input type="checkbox" name="roles" value="${r}" ${sel.includes(r) ? 'checked' : ''}> ${r}</label>`).join('')}</div>`;
+    $('#view').innerHTML = `<div class="row" style="margin-bottom:10px"><span class="sp"></span><button class="btn pri" id="sadd">+ Add staff</button></div><div class="tw"><table><tr><th>Name</th><th>Email</th><th>Roles</th><th>Branch</th><th>Status</th><th></th></tr>${list.map((s) => `<tr><td>${esc(s.name)}</td><td>${esc(s.email)}</td><td>${s.roles.map((r) => `<span class="chip">${esc(r)}</span>`).join(' ')}</td><td>${s.branch_id == null ? 'All' : esc((S.branches.find((b) => b.id === s.branch_id) || {}).code || s.branch_id)}</td><td>${s.active ? '<span class="pill ok">active</span>' : '<span class="pill bad">off</span>'}</td><td class="row"><button class="btn sm" data-sed="${s.id}">Roles</button><button class="btn sm" data-spw="${s.id}">Password</button><button class="btn sm ghost" data-sact="${s.id}">${s.active ? 'Deactivate' : 'Activate'}</button></td></tr>`).join('')}</table></div>`;
+    const rolesOf = (fd) => fd.getAll('roles');
+    $('#sadd').onclick = () => modal('Add staff', `<label>Name</label><input type="text" name="name" required><label>Email</label><input type="email" name="email" required><label>Password (min 8)</label><input type="password" name="password" minlength="8" required><label>Phone</label><input type="text" name="phone"><label>Roles</label>${roleBoxes(['kitchen'])}<label>Branch</label><select name="branch_id"><option value="">All branches</option>${S.branches.map((b) => `<option value="${b.id}">${esc(b.code)} · ${esc(b.name)}</option>`).join('')}</select>`, 'Create',
+      async (f, fd) => { await api('POST', '/api/admin/staff', { name: fd.get('name'), email: fd.get('email'), password: fd.get('password'), phone: fd.get('phone'), roles: rolesOf(fd), branch_id: fd.get('branch_id') ? Number(fd.get('branch_id')) : null }); toast('Staff added'); this.render(); });
+    $$('[data-sed]').forEach((x) => (x.onclick = () => { const s = list.find((q) => q.id === Number(x.dataset.sed)); modal(`Roles for ${s.name}`, roleBoxes(s.roles), 'Save', async (f, fd) => { await api('PATCH', `/api/admin/staff/${s.id}`, { roles: rolesOf(fd) }); toast('Roles saved'); this.render(); }); }));
+    $$('[data-spw]').forEach((x) => (x.onclick = () => modal('Reset password', '<label>New password (min 8)</label><input type="password" name="pw" minlength="8" required>', 'Reset', async (f, fd) => { await api('PATCH', `/api/admin/staff/${x.dataset.spw}`, { password: fd.get('pw') }); toast('Password changed; their sessions were signed out'); })));
+    $$('[data-sact]').forEach((x) => (x.onclick = () => { const s = list.find((q) => q.id === Number(x.dataset.sact)); safe(async () => { await api('PATCH', `/api/admin/staff/${s.id}`, { active: !s.active }); toast(s.active ? 'Deactivated' : 'Activated'); this.render(); }); }));
+  },
+};
+
+async function loadNotifs() {
+  const el = $('#nlist'); if (!el) return;
+  const d = await api('GET', `/api/admin/notifications?${bq()}${S.nfilter ? '&status=' + S.nfilter : ''}`);
+  $('#nout').textContent = d.outage ? 'Outage ON — messages will fail and retry' : 'Outage OFF';
+  $('#nout').className = 'pill ' + (d.outage ? 'bad' : 'ok');
+  $('#ntog').textContent = d.outage ? 'End simulated outage' : 'Simulate WhatsApp outage';
+  $('#ntog').dataset.on = d.outage ? '' : '1'; $('#ntog').classList.toggle('hide', d.provider !== 'simulator');
+  $('#nprov').textContent = d.provider;
+  el.innerHTML = d.messages.length ? `<div class="tw"><table><tr><th>When</th><th>Order</th><th>To</th><th>Message</th><th>Status</th><th></th></tr>${d.messages.map((m) => `<tr><td>${esc(dtfmt(m.created_at, S.branch.timezone))}</td><td>${esc(m.order_no || '—')}</td><td>${esc(m.phone)}</td><td><b>${esc(m.template || m.kind)}</b><br><span class="mut">${esc(m.body)}</span></td><td>${waPill(m.status)}<br><small class="mut">tries ${m.attempts}${m.delivered_at ? ' · delivered' : ''}${m.read_at ? ' · read' : ''}</small>${m.last_error ? `<br><small style="color:var(--hot)">${esc(m.last_error)}</small>` : ''}</td><td>${m.status === 'failed' ? `<button class="btn sm" data-act="retry" data-id="${m.id}">Retry</button>` : ''}</td></tr>`).join('')}</table></div>` : empty('No messages.');
+}
+ADMIN.notifs = {
+  async render() {
+    $('#view').innerHTML = `<div class="row" style="margin-bottom:12px"><span class="mut">Provider: <b id="nprov"></b></span><span class="pill" id="nout"></span><button class="btn sm" id="ntog"></button><span class="sp"></span><select id="nst"><option value="">All</option><option>queued</option><option>sent</option><option>delivered</option><option>read</option><option>failed</option></select></div><div id="nlist"></div>`;
+    $('#nst').value = S.nfilter; $('#nst').onchange = () => { S.nfilter = $('#nst').value; safe(loadNotifs); };
+    $('#ntog').onclick = () => safe(async () => { await api('POST', '/api/admin/sim/outage', { on: !!$('#ntog').dataset.on }); toast('Simulator updated'); loadNotifs(); });
+    await loadNotifs();
+  },
+  load: loadNotifs,
+};
+
+ADMIN.tickets = {
+  async render() { $('#view').innerHTML = '<div id="tl"></div>'; await this.load(); },
+  async load() {
+    const el = $('#tl'); if (!el) return;
+    const rows = await api('GET', '/api/admin/tickets');
+    el.innerHTML = rows.length ? `<div class="tw"><table><tr><th>#</th><th>Kind</th><th>From</th><th>Message</th><th>Status</th><th></th></tr>${rows.map((t) => `<tr><td>${t.id}</td><td><span class="pill ${t.status === 'open' ? 'warn' : ''}">${esc(String(t.kind).replace('_', ' '))}</span></td><td>${esc(t.phone || t.name || t.source || '')}${t.order_no ? '<br><b>' + esc(t.order_no) + '</b>' : ''}</td><td style="min-width:240px">${esc(t.message)}${t.resolution ? `<br><span class="mut">✔ ${esc(t.resolution)} — ${esc(t.resolved_by || '')}</span>` : ''}</td><td>${esc(t.status)}</td><td>${t.status === 'open' ? `<button class="btn sm pri" data-tres="${t.id}">Resolve</button>` : ''}</td></tr>`).join('')}</table></div>` : empty('No support tickets.');
+    $$('[data-tres]').forEach((x) => (x.onclick = () => modal('Resolve ticket #' + x.dataset.tres, '<label>What was done / replied?</label><textarea name="r" required minlength="3"></textarea>', 'Resolve', async (f, fd) => { await api('POST', `/api/admin/tickets/${x.dataset.tres}/resolve`, { resolution: fd.get('r') }); toast('Ticket resolved'); this.load(); })));
+  },
+};
+ADMIN.payments = {
+  async render() { $('#view').innerHTML = '<div class="mut" style="margin-bottom:10px">Sandbox payments only. No real money is processed.</div><div id="pl"></div>'; await this.load(); },
+  async load() {
+    const el = $('#pl'); if (!el) return;
+    const rows = await api('GET', '/api/admin/payments');
+    el.innerHTML = rows.length ? `<div class="tw"><table><tr><th>Ref</th><th>Order</th><th>Method</th><th>Amount</th><th>Status</th><th>Attempts</th><th>Txn</th><th>Created</th></tr>${rows.map((p) => `<tr><td>${esc(p.ref)}</td><td>${esc(p.order_no)}</td><td>${esc(p.provider)}</td><td>${esc(money(p.amount, p.currency))}</td><td><span class="pill ${{ paid: 'ok', failed: 'bad', expired: 'bad', refunded: 'warn' }[p.status] || 'blue'}">${esc(p.status)}</span></td><td>${p.attempts}</td><td>${esc(p.provider_txn || '')}</td><td>${esc(dtfmt(p.created_at))}</td></tr>`).join('')}</table></div>` : empty('No online payments yet.');
+  },
+};
+ADMIN.audit = {
+  async render() {
+    const rows = await api('GET', '/api/admin/audit');
+    $('#view').innerHTML = rows.length ? `<div class="tw"><table><tr><th>When</th><th>Who</th><th>Action</th><th>Entity</th><th>Detail</th></tr>${rows.map((a) => `<tr><td style="white-space:nowrap">${esc(dtfmt(a.at))}</td><td>${esc(a.actor_name || 'system')}</td><td><b>${esc(a.action)}</b></td><td>${esc(a.entity || '')} ${esc(a.entity_id || '')}</td><td class="mut" style="max-width:420px;word-break:break-word">${esc(String(a.detail || '').slice(0, 300))}</td></tr>`).join('')}</table></div>` : empty('Nothing logged yet.');
+  },
+};
+
+/* ---------- boot ---------- */
+(async () => {
+  try { const r = await api('GET', '/api/auth/me'); if (r.staff) { S.me = r.staff; return startApp(); } } catch {}
+  showLogin();
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,55 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Track your order</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f1f2ee;--ink:#0d0e12;--lime:#c9ff3b;--hot:#ff4f1f}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;padding:16px}
+.w{max-width:640px;margin:0 auto}.card{background:#fff;border:2px solid var(--ink);border-radius:20px;padding:20px;margin-bottom:14px;box-shadow:6px 6px 0 var(--ink)}
+h1{font-family:'Big Shoulders Display';font-size:2.6rem;line-height:1;margin:6px 0}.on{font-size:.8rem;font-weight:700;letter-spacing:.08em;opacity:.6}
+.late{background:#fff0d6;border-radius:10px;padding:10px;margin-top:10px;font-size:.9rem}.bad{background:#ffe3da;border-radius:10px;padding:10px;margin-top:10px}
+.steps{display:flex;margin:18px 0 4px;gap:4px}.st{flex:1;text-align:center;font-size:.68rem;font-weight:700;opacity:.4}.st i{display:block;height:8px;border-radius:4px;background:#ddd;margin-bottom:6px}
+.st.d{opacity:1}.st.d i{background:var(--lime);outline:1px solid var(--ink)}.st.c{opacity:1}.st.c i{background:var(--hot)}
+table{width:100%;border-collapse:collapse;font-size:.92rem}td{padding:5px 0}td:last-child{text-align:right}tr.t td{border-top:1px solid #ddd;padding-top:8px;font-weight:700}
+.tl{list-style:none;padding:0;margin:0;font-size:.85rem}.tl li{padding:4px 0;display:flex;justify-content:space-between;gap:10px}
+button,a.b{font:inherit;font-weight:700;padding:11px 16px;border-radius:12px;border:2px solid var(--ink);background:#fff;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-block;margin-top:10px}
+a.pri{background:var(--lime)}.row{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:.8rem;opacity:.65}
+</style></head><body><div class="w" id="app">Loading…</div>
+<script>
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=location.pathname.split('/').filter(Boolean).pop(),payRef=new URLSearchParams(location.search).get('pay');
+let v=null,confirming=false,err='',es=null;
+const api=async(m,p,b)=>{const r=await fetch(p,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
+const money=n=>{try{return new Intl.NumberFormat('en',{style:'currency',currency:v.currency}).format(n/100)}catch{return v.currency+' '+(n/100).toFixed(2)}};
+const when=iso=>{try{return new Date(iso).toLocaleTimeString('en',{timeZone:v.branch.timezone,hour:'numeric',minute:'2-digit'})}catch{return new Date(iso).toLocaleTimeString()}};
+const day=iso=>{try{return new Date(iso).toLocaleString('en',{timeZone:v.branch.timezone,weekday:'short',hour:'numeric',minute:'2-digit'})}catch{return iso}};
+const HEAD={received:'Order received',pending_review:'Waiting for the restaurant to confirm',awaiting_payment:'Waiting for your payment',scheduled:'Booked for later',confirmed:'Order confirmed',preparing:'Being prepared 🔥',ready:'Ready',dispatched:'On the way 🛵',delivered:'Delivered',collected:'Collected',served:'Served',cancelled:'Cancelled',rejected:'We couldn’t accept this order'};
+const FLOW={delivery:['confirmed','preparing','ready','dispatched','delivered'],pickup:['confirmed','preparing','ready','collected'],dine_in:['confirmed','preparing','ready','served']};
+const LBL={confirmed:'Confirmed',preparing:'Preparing',ready:'Ready',dispatched:'On the way',delivered:'Delivered',collected:'Collected',served:'Served'};
+function render(){
+  const o=v,flow=FLOW[o.order_type],idx=flow.indexOf(o.status),final=['cancelled','rejected'].includes(o.status);
+  const pre=['pending_review','awaiting_payment','scheduled'].includes(o.status);
+  const steps=final?'':`<div class="steps">${flow.map((s,i)=>`<div class="st ${!pre&&i<=idx?'d':''}"><i></i>${LBL[s]}${o.order_type==='pickup'&&s==='ready'?' for pickup':''}</div>`).join('')}</div>`;
+  let extra='';
+  if(o.status==='scheduled')extra+=`<p>Scheduled for <b>${esc(day(o.scheduled_for))}</b>.</p>`;
+  if(o.status==='awaiting_payment')extra+=payRef?`<a class="b pri" href="/pay/${esc(payRef)}">Pay now (sandbox)</a>`:`<p>Payment pending: open the payment link we sent you on WhatsApp.</p>`;
+  if(o.eta_at&&['confirmed','preparing','ready','dispatched'].includes(o.status))extra+=`<p>Estimated around <b>${esc(when(o.eta_at))}</b>.</p>`;
+  if(o.is_late&&!final)extra+=`<div class="late">This order is running later than estimated. The restaurant is aware.</div>`;
+  if(o.rider_name&&o.status==='dispatched')extra+=`<p>Your rider: <b>${esc(o.rider_name)}</b></p>`;
+  if(final)extra+=`<div class="bad">${esc(o.reject_reason||o.cancel_reason||'')}</div>`;
+  const canCancel=['pending_review','scheduled','awaiting_payment','confirmed'].includes(o.status);
+  const cancel=canCancel?(confirming?`<div class="row"><button id="yes">Yes, cancel my order</button><button id="no">Keep it</button></div>`:`<button id="ask">Cancel order</button>`):'';
+  document.getElementById('app').innerHTML=`<div class="card"><div class="on">ORDER ${esc(o.order_no)} · ${esc(o.branch.name)}</div><h1>${esc(HEAD[o.status]||o.status)}</h1>${steps}${extra}${err?`<div class="bad">${esc(err)}</div>`:''}${cancel}</div>
+  <div class="card"><b>Your order</b><table>${o.items.map(i=>`<tr><td>${i.qty} × ${esc(i.name)}</td><td>${money(i.line_total)}</td></tr>`).join('')}
+  <tr><td class="small">Subtotal</td><td class="small">${money(o.subtotal)}</td></tr>${o.delivery_fee?`<tr><td class="small">Delivery</td><td class="small">${money(o.delivery_fee)}</td></tr>`:''}${o.tax?`<tr><td class="small">Tax</td><td class="small">${money(o.tax)}</td></tr>`:''}
+  <tr class="t"><td>Total · ${esc(o.payment_method==='cod'?'pay on '+(o.order_type==='delivery'?'delivery':'the day'):o.payment_status)}</td><td>${money(o.total)}</td></tr></table></div>
+  <div class="card"><b>Timeline</b><ul class="tl">${o.timeline.map(t=>`<li><span>${esc((HEAD[t.to_status]||t.to_status).replace(/ [🔥🛵]/u,''))}</span><span class="small">${esc(when(t.at))}</span></li>`).join('')}</ul></div>
+  <p class="small">Messages about this order are sent to your WhatsApp. <a href="/phone">Open the WhatsApp demo phone</a></p>`;
+  const a=document.getElementById('ask');if(a)a.onclick=()=>{confirming=true;err='';render()};
+  const n=document.getElementById('no');if(n)n.onclick=()=>{confirming=false;render()};
+  const y=document.getElementById('yes');if(y)y.onclick=async()=>{try{v=await api('POST',`/api/track/${token}/cancel`,{reason:'Cancelled by customer'});err=''}catch(e){err=e.message}confirming=false;render()};
+}
+async function load(){try{v=await api('GET','/api/track/'+token);render()}catch(e){document.getElementById('app').innerHTML=`<div class="card"><h1>Order not found</h1><p>${esc(e.message)}</p></div>`}}
+try{es=new EventSource(`/api/track/${token}/stream`);es.addEventListener('order',()=>setTimeout(load,150))}catch{}
+setInterval(load,20000);load();
+</script></body></html>

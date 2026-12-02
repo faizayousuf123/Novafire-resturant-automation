@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>NOVAFIRE WhatsApp demo phone</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f1f2ee;--ink:#0d0e12;--lime:#c9ff3b;--hot:#ff4f1f;--wa:#075e54;--chat:#efe7dd;--out:#d9fdd3;--in:#fff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;min-height:100vh}
+.top{max-width:980px;margin:0 auto;padding:16px}
+.sim{background:var(--ink);color:var(--lime);border-radius:12px;padding:10px 14px;font-weight:700;font-size:.85rem;letter-spacing:.04em}
+.ctl{display:flex;gap:10px;flex-wrap:wrap;margin:12px 0}.ctl label{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.06em;display:flex;flex-direction:column;gap:4px;min-width:0}
+.ctl input,.ctl select{font:inherit;padding:9px 11px;border:2px solid var(--ink);border-radius:10px;background:#fff;min-width:0}
+.note{font-size:.85rem;opacity:.75;margin:0 0 6px}
+.wrap{display:flex;justify-content:center;padding:8px 16px 40px}
+.phone{width:380px;max-width:100%;height:700px;background:#111;border-radius:38px;padding:10px;box-shadow:0 30px 60px rgba(0,0,0,.25)}
+.scr{background:var(--chat);height:100%;border-radius:30px;overflow:hidden;display:flex;flex-direction:column}
+.hd{background:var(--wa);color:#fff;padding:12px 14px;display:flex;gap:10px;align-items:center}
+.av{width:38px;height:38px;border-radius:50%;background:var(--lime);color:var(--ink);display:grid;place-items:center;font-family:'Big Shoulders Display';font-size:1.3rem}
+.hd b{display:block;line-height:1.1}.hd small{opacity:.8;font-size:.72rem}
+.msgs{flex:1;overflow:auto;padding:12px;display:flex;flex-direction:column;gap:6px}
+.b{max-width:82%;padding:7px 10px 5px;border-radius:10px;font-size:.88rem;line-height:1.35;white-space:pre-wrap;overflow-wrap:anywhere;box-shadow:0 1px 1px rgba(0,0,0,.12)}
+.b.out{background:var(--in);align-self:flex-start;border-top-left-radius:2px}.b.in{background:var(--out);align-self:flex-end;border-top-right-radius:2px}
+.b .m{display:flex;gap:6px;justify-content:flex-end;font-size:.68rem;opacity:.65;margin-top:2px;align-items:center}
+.b .cap{font-size:.66rem;color:var(--wa);font-weight:700;text-transform:uppercase;letter-spacing:.05em}
+.tk{letter-spacing:-2px;font-weight:700}.tk.read{color:#34b7f1}.tk.failed{color:var(--hot);letter-spacing:0}
+.b a{color:#0a5fd6}.err{color:var(--hot);font-size:.72rem}
+.chips{display:flex;gap:6px;overflow-x:auto;padding:6px 10px;background:#f7f3ee}.chips button{flex:none;border:1px solid #bbb;background:#fff;border-radius:16px;padding:5px 10px;font:inherit;font-size:.78rem;cursor:pointer}
+.cmp{display:flex;gap:8px;padding:8px;background:#f0f0f0}.cmp input{flex:1;min-width:0;border:0;border-radius:20px;padding:10px 14px;font:inherit}.cmp button{border:0;background:var(--wa);color:#fff;border-radius:50%;width:42px;font-size:1.1rem;cursor:pointer}
+.win{background:#fff3cd;font-size:.72rem;padding:5px 10px;text-align:center}
+@media(max-width:520px){.wrap{padding:0}.phone{height:calc(100vh - 150px);border-radius:0;padding:0}.scr{border-radius:0}}
+</style></head><body>
+<div class="top">
+<div class="sim">SIMULATION — no real WhatsApp account or message is used. Messages are produced by the same queue that would call the WhatsApp Business Cloud API.</div>
+<div class="ctl"><label>Customer phone<input id="ph" inputmode="tel"></label><label>Restaurant branch<select id="br"></select></label></div>
+<p class="note">Place an order on the website with this phone number and watch the automatic messages arrive here. Ticks turn blue when you open the chat.</p>
+</div>
+<div class="wrap"><div class="phone"><div class="scr">
+<div class="hd"><div class="av">N</div><div><b id="bn">NOVAFIRE</b><small>business account (demo)</small></div></div>
+<div id="win" class="win" hidden>24-hour window closed: only approved template messages can be sent to this customer.</div>
+<div class="msgs" id="msgs"></div>
+<div class="chips" id="chips"></div>
+<form class="cmp" id="f"><input id="t" placeholder="Type a message" autocomplete="off" maxlength="500"><button aria-label="Send">➤</button></form>
+</div></div></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const store={get(k,d){try{return localStorage.getItem(k)||d}catch{return d}},set(k,v){try{localStorage.setItem(k,v)}catch{}}};
+let branches=[],es=null,timer=null,last=[];
+const api=async(m,p,b)=>{const r=await fetch(p,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.error||r.status);return j};
+const link=t=>esc(t).replace(/(https?:\/\/[^\s]+|\/(?:pay|track)\/[\w-]+)/g,u=>`<a href="${u}" target="_blank" rel="noopener">${u}</a>`);
+const tick=m=>m.direction==='in'?'':m.status==='failed'?'<span class="tk failed">!</span>':m.status==='queued'?'<span class="tk">🕓</span>':m.status==='sent'?'<span class="tk">✓</span>':`<span class="tk ${m.status==='read'?'read':''}">✓✓</span>`;
+const time=iso=>new Date(iso).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'});
+function render(d){
+  last=d.messages;$('#win').hidden=d.window_open||!d.messages.length;
+  const box=$('#msgs'),stick=box.scrollTop+box.clientHeight>=box.scrollHeight-40;
+  box.innerHTML=d.messages.length?d.messages.map(m=>`<div class="b ${m.direction}">${m.direction==='out'?`<div class="cap">${m.kind==='template'?esc((m.template||'').replace(/_/g,' '))+' · template':'session reply'}</div>`:''}${link(m.body)}${m.last_error&&m.status!=='sent'?`<div class="err">${esc(m.last_error)}</div>`:''}<div class="m">${time(m.created_at)} ${tick(m)}</div></div>`).join(''):'<p class="note" style="text-align:center;margin-top:40px">No messages yet for this number.</p>';
+  if(stick)box.scrollTop=box.scrollHeight;
+  const no=[...d.messages].reverse().map(m=>(m.body.match(/\b[A-Z]{3}-\d{4}-\d{3}\b/)||[])[0]).find(Boolean);
+  $('#chips').innerHTML=['Opening hours?','Menu',no?`Where is my order ${no}?`:'Where is my order?','I want a refund'].map(t=>`<button type="button" data-t="${esc(t)}">${esc(t)}</button>`).join('');
+}
+let busy=false;
+async function load(){
+  if(busy)return;busy=true;
+  try{const d=await api('GET','/api/sim/messages?branch='+encodeURIComponent($('#br').value)+'&phone='+encodeURIComponent($('#ph').value));render(d);if(!document.hidden&&d.messages.some(m=>m.direction==='out'&&['sent','delivered'].includes(m.status)))setTimeout(()=>api('POST','/api/sim/read',{branch:$('#br').value,phone:$('#ph').value}).catch(()=>{}),800)}
+  catch(e){$('#msgs').innerHTML=`<p class="note" style="text-align:center">${esc(e.message)}</p>`}
+  busy=false;
+}
+function connect(){
+  if(es)es.close();store.set('nf-phone',$('#ph').value);
+  try{es=new EventSource('/api/sim/stream?branch='+encodeURIComponent($('#br').value)+'&phone='+encodeURIComponent($('#ph').value));es.addEventListener('wa',()=>setTimeout(load,150))}catch{}
+  load();
+}
+async function send(text){
+  if(!text.trim())return;
+  try{await api('POST','/api/sim/send',{branch:$('#br').value,phone:$('#ph').value,text});}catch(e){$('#msgs').insertAdjacentHTML('beforeend',`<p class="err" style="text-align:center">${esc(e.message)}</p>`)}
+  load();
+}
+$('#f').onsubmit=e=>{e.preventDefault();const v=$('#t').value;$('#t').value='';send(v)};
+$('#chips').onclick=e=>{const t=e.target.dataset&&e.target.dataset.t;if(t)send(t)};
+$('#ph').value=store.get('nf-phone','03001234567');$('#ph').onchange=connect;
+$('#br').onchange=()=>{const b=branches.find(x=>x.code===$('#br').value);$('#bn').textContent=b?b.name:'NOVAFIRE';store.set('nf-branch',$('#br').value);if(branches.length)connect()};
+api('GET','/api/branches').then(b=>{branches=b;$('#br').innerHTML=b.map(x=>`<option value="${esc(x.code)}">${esc(x.name)}</option>`).join('');$('#br').value=store.get('nf-branch','KHI');$('#br').onchange();connect()});
+setInterval(load,15000);
+</script></body></html>

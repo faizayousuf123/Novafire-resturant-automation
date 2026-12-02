@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Sandbox payment</title>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Big+Shoulders+Display:wght@800&family=Space+Grotesk:wght@400;500;700&display=swap">
+<style>
+:root{--bg:#f1f2ee;--ink:#0d0e12;--lime:#c9ff3b;--hot:#ff4f1f;--blue:#2f46ff}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--ink);font-family:'Space Grotesk',system-ui,sans-serif;display:grid;place-items:start center;min-height:100vh;padding:16px}
+.card{width:440px;max-width:100%;background:#fff;border:2px solid var(--ink);border-radius:20px;overflow:hidden;box-shadow:8px 8px 0 var(--ink)}
+.sb{background:var(--hot);color:#fff;font-weight:700;font-size:.78rem;letter-spacing:.06em;padding:8px 14px;text-align:center}
+.in{padding:20px}h1{font-family:'Big Shoulders Display';font-size:2.2rem;margin:0}
+.amt{font-family:'Big Shoulders Display';font-size:3rem;line-height:1}.meta{font-size:.85rem;opacity:.7;margin:4px 0 16px}
+.vis{border-radius:14px;padding:18px;color:#fff;margin:14px 0;min-height:120px}
+.vis.card{background:linear-gradient(135deg,#1a1c2e,#2f46ff);box-shadow:none;border:0}.vis .chip{width:38px;height:28px;border-radius:6px;background:#e8c35a;margin-bottom:14px}.vis .dots{letter-spacing:.2em;font-size:1.1rem}
+.vis.jazzcash{background:#e4002b}.vis.easypaisa{background:#00a859}.vis .pin{display:flex;gap:8px;margin-top:12px}.vis .pin i{width:34px;height:40px;border-radius:8px;background:rgba(255,255,255,.25)}
+button{display:block;width:100%;font:inherit;font-weight:700;padding:13px;border-radius:12px;border:2px solid var(--ink);cursor:pointer;margin-top:10px;background:#fff;color:var(--ink)}
+button.pri{background:var(--lime)}button:disabled{opacity:.5;cursor:wait}
+.msg{padding:12px;border-radius:10px;margin-top:12px;font-weight:500}.msg.bad{background:#ffe3da}.msg.ok{background:#e6ffb8}
+a.btn{display:block;text-align:center;text-decoration:none;color:var(--ink);background:var(--lime);border:2px solid var(--ink);padding:13px;border-radius:12px;font-weight:700;margin-top:12px}
+.small{font-size:.78rem;opacity:.7;margin-top:14px}
+</style></head><body>
+<div class="card"><div class="sb">SANDBOX — NO REAL MONEY IS MOVED · NO CARD OR WALLET DETAILS ARE COLLECTED</div><div class="in" id="app">Loading…</div></div>
+<script>
+const $=s=>document.querySelector(s);
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const ref=location.pathname.split('/').filter(Boolean).pop();
+let v=null,msg='',timer=null;
+const NAMES={card:'Card payment',jazzcash:'JazzCash',easypaisa:'Easypaisa'};
+const api=async(m,p,b)=>{const r=await fetch(p,{method:m,headers:b?{'Content-Type':'application/json'}:{},body:b?JSON.stringify(b):undefined});const j=await r.json().catch(()=>({}));if(!r.ok){const e=new Error(j.error||r.status);e.status=r.status;throw e}return j};
+function left(){const s=Math.max(0,Math.floor((new Date(v.expires_at)-Date.now())/1000));return Math.floor(s/60)+':'+String(s%60).padStart(2,'0')}
+function render(){
+  if(!v)return;
+  const head=`<h1>${esc(NAMES[v.method]||v.method)}</h1><div class="amt">${esc(v.amount_text)}</div><div class="meta">Order ${esc(v.order_no)} · ${esc(v.branch)}</div>`;
+  const track=`<a class="btn" href="/track/${esc(v.tracking_token)}">Track my order</a>`;
+  if(v.status==='paid')return $('#app').innerHTML=head+`<div class="msg ok">Payment received (sandbox). Your order is being confirmed.</div>`+track;
+  if(v.status==='failed')return $('#app').innerHTML=head+`<div class="msg bad">Payment failed too many times and the order was cancelled.</div>`+track;
+  if(v.status==='expired'||v.status==='refunded')return $('#app').innerHTML=head+`<div class="msg bad">This payment link has ${esc(v.status)}.</div>`+track;
+  const vis=v.method==='card'?`<div class="vis card"><div class="chip"></div><div class="dots">•••• •••• •••• ••••</div><div style="margin-top:10px;font-size:.8rem;opacity:.8">TEST CARD · not a real card</div></div>`
+    :`<div class="vis ${esc(v.method)}"><b>${esc(NAMES[v.method])} — approve on your phone</b><div class="pin"><i></i><i></i><i></i><i></i></div><div style="margin-top:10px;font-size:.8rem;opacity:.85">Simulated PIN prompt</div></div>`;
+  $('#app').innerHTML=head+vis+`<div class="meta">Expires in <b id="cd">${left()}</b> · ${v.attempts_left} attempt(s) left</div>`+(msg?`<div class="msg bad">${esc(msg)}</div>`:'')+
+    v.outcomes.map((o,i)=>`<button class="${o.id==='success'?'pri':''}" data-o="${esc(o.id)}">${o.id==='success'?esc(o.label):'Test: '+esc(o.label)}</button>`).join('')+
+    `<div class="small">Pick an outcome to see how the system reacts. The gateway then sends a signed webhook to the server, exactly like a real provider would.</div>`;
+}
+async function load(){try{v=await api('GET','/api/pay/'+ref);render()}catch(e){$('#app').innerHTML=`<div class="msg bad">${esc(e.message)}</div>`}}
+document.addEventListener('click',async e=>{
+  const o=e.target.dataset&&e.target.dataset.o;if(!o)return;
+  document.querySelectorAll('button').forEach(b=>b.disabled=true);
+  try{const r=await api('POST',`/api/pay/${ref}/submit`,{outcome:o});msg=r.status==='retry'?`Payment failed. ${r.attempts_left} attempt(s) left.`:''}
+  catch(er){msg=er.message}
+  await load();
+});
+setInterval(()=>{const c=$('#cd');if(c&&v)c.textContent=left()},1000);
+load();
+</script></body></html>
