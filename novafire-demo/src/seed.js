@@ -66,7 +66,7 @@ const FAQ = [
 
 export function seed(db, { reset = false } = {}) {
   if (reset) {
-    for (const t of ['assistant_log', 'support_tickets', 'wa_status_events', 'wa_messages', 'payments', 'order_events', 'order_items', 'order_counters', 'orders', 'customers', 'sessions', 'audit_log', 'faq', 'branch_menu', 'menu_items', 'menu_categories', 'delivery_zones', 'hours_overrides', 'opening_hours', 'staff', 'branches', 'app_state']) run(db, `DELETE FROM ${t}`);
+    for (const t of ['reservations', 'dining_tables', 'assistant_log', 'support_tickets', 'wa_status_events', 'wa_messages', 'payments', 'order_events', 'order_items', 'order_counters', 'orders', 'customers', 'sessions', 'audit_log', 'faq', 'branch_menu', 'menu_items', 'menu_categories', 'delivery_zones', 'hours_overrides', 'opening_hours', 'staff', 'branches', 'app_state']) run(db, `DELETE FROM ${t}`);
   }
   if (get(db, 'SELECT id FROM branches LIMIT 1')) return false;
   tx(db, () => {

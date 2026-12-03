@@ -288,6 +288,15 @@ footer p{color:#b7b9c1;font-size:14px;margin:12px 0 0;max-width:36ch}
 }
 @media (min-width:600px) and (max-width:860px){.pn,.pn.on{aspect-ratio:4/3}.plab h3,.pn:not(.on) .plab h3{font-size:1.6rem!important}}
 @media (max-width:420px){.herobar{gap:8px}.btn.sm{flex:1;justify-content:center;padding:8px 6px;font-size:12.5px;white-space:nowrap;gap:5px}.btn.sm svg{width:15px;height:15px}.plab p{display:none}}
+
+/* table reservation */
+.rsv{background:#fff;border:1.5px solid var(--ink);border-radius:26px;padding:clamp(18px,3vw,30px)}
+.rsv h2{font-size:clamp(2rem,5vw,3.4rem)}
+.rform{display:grid;grid-template-columns:repeat(auto-fit,minmax(170px,1fr));gap:12px;margin-top:16px}
+.rform label{display:flex;flex-direction:column;gap:5px;font-size:12px;font-weight:700;text-transform:uppercase;letter-spacing:.06em;min-width:0}
+.rform input,.rform select,.rform textarea{font:inherit;font-weight:500;text-transform:none;letter-spacing:0;padding:11px 12px;border:1.5px solid var(--ink);border-radius:12px;background:#fff;min-width:0;width:100%}
+.rform .wide{grid-column:1/-1}
+#rres{margin-top:14px}.rok,.rbad{padding:12px 14px;border-radius:12px;font-weight:600}.rok{background:#e6ffb8}.rbad{background:#ffe3da}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}html{scroll-behavior:auto}.hero h1 .l span,.btxt h1 .l span{transform:none}.bg.on{opacity:1}}
 
 .strip{background:var(--ink);color:#fff;font-size:13px;display:flex;gap:12px;align-items:center;justify-content:center;flex-wrap:wrap;padding:8px 16px}
@@ -487,7 +496,7 @@ function dripSVG(){
 const HP=[['steaks','Steaks','Cut thick. Fired hard.',I('steak1'),'50% 58%'],['burgers','Burgers','Smashed. Stacked.',I('burger1'),'32% 55%'],['pizza','Pizza','Stone-fired. Stretched.',I('pizza3'),'50% 50%'],['sweets','Sweets','Warm. Gooey.',I('sweet2'),'50% 50%']];
 function hero(){
   return '<section class="hero" id="home" data-id="home" aria-label="NOVAFIRE"><div class="panels">'+HP.map((p,i)=>'<a class="pn'+(i===0?' on':'')+'" href="#'+p[0]+'" style="--i:'+i+'" aria-label="'+p[1]+'"><div class="pimg" style="background-image:url('+p[3]+');background-position:'+p[4]+'"></div><div class="plab"><h3>'+p[1]+'</h3><p>'+p[2]+'</p></div></a>').join('')+'</div><div class="vig"></div><canvas class="em" id="em-home"></canvas>'+
-  '</section><div class="herobar"><button class="btn sm go" data-scroll="steaks">Explore the menu</button><a class="btn sm ord" href="https://wa.me/'+CFG.wa+'?text='+encodeURIComponent('Hi NOVAFIRE, I would like to place an order.')+'" target="_blank" rel="noopener">'+WAICON.replace('<svg','<svg width="18" height="18"')+' Order on WhatsApp</a></div>';
+  '</section><div class="herobar"><button class="btn sm go" data-scroll="steaks">Explore the menu</button><a class="btn sm ord" href="https://wa.me/'+CFG.wa+'?text='+encodeURIComponent('Hi NOVAFIRE, I would like to place an order.')+'" target="_blank" rel="noopener">'+WAICON.replace('<svg','<svg width="18" height="18"')+' Order on WhatsApp</a><a class="btn sm" id="rlink" href="#reserve" hidden>Reserve a table</a></div>';
 }
 function section(id){
   const c=cat(id),n=CATS.indexOf(c);
@@ -501,7 +510,7 @@ function section(id){
 function steps(){
   return '<section class="sec"><h2>Tap to table</h2><p class="sub">No account needed.</p><div class="steps"><div class="step"><i>1</i><b>Fill your bag</b><p>Add what you want from any kitchen.</p></div><div class="step"><i>2</i><b>Send on WhatsApp</b><p>Your order and address arrive as one clean message.</p></div><div class="step"><i>3</i><b>We fire it up</b><p>We confirm the time and cook it fresh for delivery, pickup or your table.</p></div></div></section>';
 }
-$('#view').innerHTML=hero()+CATS.map(c=>section(c.id)).join('')+steps();
+$('#view').innerHTML=hero()+CATS.map(c=>section(c.id)).join('')+reserve()+steps();
 
 /* start and stop effects only while a banner is on screen */
 function startFx(b){
@@ -615,6 +624,13 @@ function canPlace(){
 }
 const PAYN={cod:'Cash on delivery / at the branch',card:'Card (sandbox)',jazzcash:'JazzCash (sandbox)',easypaisa:'Easypaisa (sandbox)'};
 let uiFor=null;
+function reserve(){
+  return '<section class="sec" id="reserve" hidden style="scroll-margin-top:90px"><div class="rsv"><h2>Reserve a table</h2><p class="sub">Request a table and we will confirm it on WhatsApp. Bookings last about 90 minutes.</p>'+
+  '<form class="rform" id="rf" novalidate><label>Date<input type="date" id="rdate" required></label><label>Guests<select id="rparty"></select></label><label>Time<select id="rtime" required></select></label>'+
+  '<label>Your name<input id="rname" autocomplete="name" maxlength="80" required></label><label>Phone number<input id="rphone" inputmode="tel" autocomplete="tel" required></label>'+
+  '<label class="wide">Notes (optional)<textarea id="rnote" rows="2" maxlength="300" placeholder="Birthday, high chair, window seat"></textarea></label>'+
+  '<div class="wide"><button class="btn p" id="rgo" type="submit">Request table</button></div></form><div id="rres" aria-live="polite"></div></div></section>';
+}
 function liveUi(){
   if(!LIVE)return;
   $('#liveopts').hidden=false;$('#place').hidden=false;
@@ -641,6 +657,40 @@ async function loadBranch(code){
   CFG.wa=BR.wa_number||CFG.wa;CFG.phone=BR.phone||CFG.phone;CFG.city=BR.address||CFG.city;CFG.hours=BR.hours;
   setStrip();footer();
 }
+
+/* table reservation (live mode only) */
+function rsvInit(){
+  const sec=$('#reserve');if(!sec||!LIVE)return;sec.hidden=false;{const l=$('#rlink');if(l)l.hidden=false}
+  const d=$('#rdate'),p=$('#rparty'),t=$('#rtime'),res=$('#rres');
+  const ymd=x=>{const z=new Intl.DateTimeFormat('en-CA',{timeZone:BR.timezone,year:'numeric',month:'2-digit',day:'2-digit'}).format(x);return z};
+  const today=new Date();d.min=ymd(today);d.max=ymd(new Date(today.getTime()+30*864e5));d.value=ymd(today);
+  p.innerHTML=Array.from({length:12},(_,i)=>'<option value="'+(i+1)+'">'+(i+1)+(i?' guests':' guest')+'</option>').join('');p.value='2';
+  try{const sv=JSON.parse(localStorage.getItem('nf-cust')||'{}');if(sv.n)$('#rname').value=sv.n;if(sv.p)$('#rphone').value=sv.p}catch(e){}
+  async function slots(){
+    const keep=t.value;
+    t.innerHTML='<option value="">Loading…</option>';
+    try{const r=await fetch('/api/branches/'+BR.code+'/reservation-slots?date='+encodeURIComponent(d.value)+'&party='+p.value);const j=await r.json();if(!r.ok)throw new Error(j.error);
+      const a=j.slots.filter(x=>x.available);
+      t.innerHTML=a.length?'<option value="">Choose a time…</option>'+a.map(x=>'<option value="'+x.time+'">'+x.time+'</option>').join(''):'<option value="">No tables free that day</option>';
+      if(keep&&a.some(x=>x.time===keep))t.value=keep;
+    }catch(e){t.innerHTML='<option value="">Could not load times</option>'}
+  }
+  d.onchange=slots;p.onchange=slots;slots();
+  $('#rf').onsubmit=async e=>{
+    e.preventDefault();res.innerHTML='';const b=$('#rgo');
+    if(!$('#rname').value.trim()||!$('#rphone').value.trim()||!t.value||!d.value){res.innerHTML='<div class="rbad">Please fill in date, time, name and phone.</div>';return}
+    b.disabled=true;b.textContent='Sending…';
+    let key;try{key=sessionStorage.getItem('nf-rkey')}catch(e){}if(!key){key='r'+Math.random().toString(36).slice(2)+Date.now();try{sessionStorage.setItem('nf-rkey',key)}catch(e){}}
+    try{
+      const r=await fetch('/api/reservations',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({branch:BR.code,name:$('#rname').value,phone:$('#rphone').value,party_size:Number(p.value),date:d.value,time:t.value,notes:$('#rnote').value,idempotency_key:key})});
+      const j=await r.json();if(!r.ok)throw new Error(j.error||'Could not send the request.');
+      try{sessionStorage.removeItem('nf-rkey');localStorage.setItem('nf-cust',JSON.stringify({n:$('#rname').value,p:$('#rphone').value}))}catch(e){}
+      res.innerHTML='<div class="rok">Request '+esc(j.ref)+' received for '+esc(j.party_size)+' on '+esc(j.when)+'. We will confirm on WhatsApp. <a href="/phone" style="text-decoration:underline">See the demo phone</a></div>';
+      slots();
+    }catch(err){res.innerHTML='<div class="rbad">'+esc(err.message)+'</div>'}
+    b.disabled=false;b.textContent='Request table';
+  };
+}
 async function initLive(){
   try{
     const bs=await (await fetch('/api/branches')).json();
@@ -649,7 +699,7 @@ async function initLive(){
     await loadBranch(code);
     const sel=$('#bsel');sel.hidden=false;sel.innerHTML=bs.map(b=>'<option value="'+b.code+'">'+b.name+' ('+b.currency+')</option>').join('');sel.value=code;
     sel.onchange=()=>{try{localStorage.setItem('nf-branch',sel.value)}catch(e){}location.reload()};
-    $('#ask').hidden=false;
+    $('#ask').hidden=false;rsvInit();
     try{const sv=JSON.parse(localStorage.getItem('nf-cust')||'{}');if(sv.n)$('#fname').value=sv.n;if(sv.p)$('#fphone').value=sv.p}catch(e){}
     refreshCards();
     renderCart();

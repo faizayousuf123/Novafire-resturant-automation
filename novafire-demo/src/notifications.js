@@ -24,6 +24,10 @@ export const TEMPLATES = {
     order_delayed: 'Sorry {{name}}, order {{order_no}} is taking longer than expected. New estimate: {{new_eta}}. Thank you for your patience.',
     order_cancelled: 'Your order {{order_no}} has been cancelled. Reason: {{reason}}.{{refund_note}}',
     order_rejected: "Sorry {{name}}, we couldn't accept order {{order_no}}: {{reason}}",
+    reservation_received: 'Hi {{name}}, we got your table request {{ref}} for {{party}} on {{when}} at {{branch}}. We will confirm shortly.',
+    reservation_confirmed: 'Hi {{name}}, your table is confirmed ✅ {{ref}}: {{party}} guests, {{when}}, table {{table}} at {{branch}}. See you soon!',
+    reservation_rejected: "Sorry {{name}}, we couldn't confirm table request {{ref}}: {{reason}}",
+    reservation_cancelled: 'Your table booking {{ref}} ({{when}}) has been cancelled. Reason: {{reason}}.',
   },
   ur: {
     order_received: '{{name}}، آپ کا آرڈر {{order_no}} ({{total}}) موصول ہو گیا ہے۔ ہمارا عملہ اسے جلد کنفرم کرے گا۔',

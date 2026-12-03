@@ -10,6 +10,7 @@ import * as orders from './orders.js';
 import * as pay from './payments.js';
 import * as wa from './notifications.js';
 import * as assistant from './assistant.js';
+import * as rsv from './reservations.js';
 
 const COOKIE = 'nf_session';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2' };
@@ -83,6 +84,20 @@ R.post('/api/track/:token/cancel', {}, (c) => {
   if (!o) throw new HttpError(404, 'Order not found.');
   orders.transition(c.ctx, o.id, 'cancelled', orders.CUSTOMER, { reason: String(c.body.reason || 'Cancelled by customer').slice(0, 200) });
   return orders.trackView(c.ctx, c.params.token);
+});
+R.get('/api/branches/:code/reservation-slots', {}, (c) => { const b = branchOrFail(c.ctx, c.params.code); return { duration_minutes: rsv.DURATION_MIN, max_party: rsv.MAX_PARTY, slots: rsv.slots(c.ctx, b, String(c.query.date || ''), c.query.party) }; });
+R.post('/api/reservations', {}, (c) => {
+  const input = { ...c.body };
+  if (!input.idempotency_key && c.req.headers['idempotency-key']) input.idempotency_key = c.req.headers['idempotency-key'];
+  const r = rsv.request(c.ctx, input);
+  c.status = r.duplicate ? 200 : 201;
+  return { ...r.reservation, duplicate: r.duplicate };
+});
+R.get('/api/reservations/:token', {}, (c) => { const v = rsv.byToken(c.ctx, c.params.token); if (!v) throw new HttpError(404, 'Reservation not found.'); return v; });
+R.post('/api/reservations/:token/cancel', {}, (c) => {
+  const r = get(c.ctx.db, 'SELECT id FROM reservations WHERE token=?', c.params.token);
+  if (!r) throw new HttpError(404, 'Reservation not found.');
+  return rsv.setStatus(c.ctx, orders.CUSTOMER, r.id, 'cancelled', { reason: String(c.body.reason || '').slice(0, 200) });
 });
 R.post('/api/assistant', {}, async (c) => {
   const b = branchOrFail(c.ctx, c.body.branch);
@@ -360,6 +375,21 @@ R.post('/api/admin/sim/outage', ADM, (c) => {
   if (c.ctx.cfg.waProvider !== 'simulator') throw new HttpError(404, 'Only available in simulator mode.');
   setState(c.ctx.db, 'wa_outage', c.body.on ? '1' : '0'); orders.audit(c.ctx, c.staff, 'wa.sim_outage', 'system', null, c.body.on ? 'ON' : 'OFF');
   return { outage: !!c.body.on };
+});
+R.get('/api/admin/reservations', ADM, (c) => rsv.list(c.ctx, c.staff, { branch: c.query.branch, scope: c.query.scope || 'upcoming', q: c.query.q }));
+R.post('/api/admin/reservations/:id/status', ADM, (c) => {
+  const r = get(c.ctx.db, 'SELECT * FROM reservations WHERE id=?', int(c.params.id, 'id'));
+  if (!r) throw new HttpError(404, 'Reservation not found.');
+  auth.needBranch(c.staff, r.branch_id);
+  return rsv.setStatus(c.ctx, orders.staffActor(c.staff), r.id, String(c.body.status || ''), { table_id: c.body.table_id, reason: c.body.reason });
+});
+R.get('/api/admin/branches/:id/tables', ADM, (c) => { const b = branchOrFail(c.ctx, c.params.id); auth.needBranch(c.staff, b.id); return rsv.tablesFor(c.ctx.db, b.id); });
+R.post('/api/admin/branches/:id/tables', ADM, (c) => { const b = branchOrFail(c.ctx, c.params.id); auth.needBranch(c.staff, b.id); c.status = 201; return rsv.saveTable(c.ctx, c.staff, b.id, null, c.body); });
+R.patch('/api/admin/tables/:id', ADM, (c) => {
+  const t = get(c.ctx.db, 'SELECT * FROM dining_tables WHERE id=?', int(c.params.id, 'id'));
+  if (!t) throw new HttpError(404, 'Unknown table.');
+  auth.needBranch(c.staff, t.branch_id);
+  return rsv.saveTable(c.ctx, c.staff, t.branch_id, t.id, c.body);
 });
 R.get('/api/admin/tickets', ADM, (c) => all(c.ctx.db, `SELECT t.*, o.order_no FROM support_tickets t LEFT JOIN orders o ON o.id=t.order_id ${c.staff.branch_id != null ? 'WHERE t.branch_id=' + Number(c.staff.branch_id) : ''} ORDER BY (t.status='open') DESC, t.id DESC LIMIT 100`));
 R.post('/api/admin/tickets/:id/resolve', ADM, (c) => {

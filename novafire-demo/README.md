@@ -73,3 +73,14 @@ Branches carry their own currency, time zone, calling code, language, tax, payme
 Single-process (fine for a demo; add a shared queue and database for several servers). Rate limiting and login throttling are in-memory. The assistant's rule engine is keyword based; the LLM mode is optional. No customer accounts or saved addresses. Screens are tested in Chromium only.
 
 See `docs/API.md` for the endpoints and `docs/screenshots/` for the screens.
+
+
+## Table reservations
+
+Customers request a table on the website (date, guests, time from live availability). The request is checked on the server
+(opening hours, at least 60 minutes ahead, up to 30 days, party size, no double-booking). The admin confirms it
+(a table is assigned automatically or chosen by hand) or rejects it with a reason, and the guest gets automatic WhatsApp
+messages (simulated). Admin screen: **Admin → Reservations** (list, confirm/reject, seated, no-show, cancel, manage tables).
+API: `GET /api/branches/:code/reservation-slots`, `POST /api/reservations`, `GET /api/reservations/:token`,
+`POST /api/reservations/:token/cancel`, and `/api/admin/reservations`, `/api/admin/branches/:id/tables` for staff.
+Not built: reminders before the booking and automatic no-show marking.

@@ -123,7 +123,11 @@ tr:last-child td{border-bottom:0}
 .hrs .iv{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
 .hrs input{width:100px}
 
+@media(min-width:701px){.sm-only{display:none}}
+.racts .btn{margin:0 4px 4px 0}
 @media(max-width:700px){
+  .hm{display:none}.racts{white-space:normal}
+  #rl table,#rl tbody,#rl tr,#rl td{display:block;width:100%}#rl tr:first-child{display:none}#rl tr{padding:12px 4px;border-bottom:1px solid var(--line)}#rl td{padding:3px 8px;border:0;white-space:normal!important}#rl td.hm{display:none}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.tile{padding:10px}.tile .v{font-size:1.7rem}
   button,.btn,select,input:not([type=checkbox]):not([type=radio]){min-height:40px}
   .btn.sm{min-height:38px;padding:8px 12px}.no{min-height:36px}
@@ -167,7 +171,7 @@ const isAdmin = () => S.me && S.me.roles.includes('admin');
 const tfmt = (iso, tz) => { if (!iso) return '—'; try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch { return iso; } };
 const dtfmt = (iso, tz) => { if (!iso) return '—'; try { return new Intl.DateTimeFormat('en-GB', { timeZone: tz || undefined, day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit', hour12: true }).format(new Date(iso)); } catch { return iso; } };
 const TYPE = { delivery: 'Delivery', pickup: 'Pickup', dine_in: 'Dine-in' };
-const STATUS_PILL = { pending_review: 'warn', scheduled: 'blue', awaiting_payment: 'warn', confirmed: 'blue', preparing: 'warn', ready: 'ok', dispatched: 'blue', delivered: 'ok', collected: 'ok', served: 'ok', cancelled: 'bad', rejected: 'bad' };
+const STATUS_PILL = { pending_review: 'warn', scheduled: 'blue', awaiting_payment: 'warn', confirmed: 'blue', preparing: 'warn', ready: 'ok', dispatched: 'blue', delivered: 'ok', collected: 'ok', served: 'ok', cancelled: 'bad', rejected: 'bad', requested: 'warn', seated: 'blue', completed: 'ok', no_show: 'bad' };
 const spill = (s) => `<span class="pill ${STATUS_PILL[s] || ''}">${esc(String(s).replace('_', ' '))}</span>`;
 const bq = () => (S.branch ? `branch=${encodeURIComponent(S.branch.code)}` : '');
 
@@ -252,7 +256,7 @@ function startLive() {
     S.es = new EventSource('/api/staff/stream');
     S.es.onopen = () => { const d = $('#live'); if (d) { d.className = 'dot on'; } };
     S.es.onerror = () => { const d = $('#live'); if (d) d.className = 'dot off'; };
-    for (const ev of ['order', 'wa', 'ticket', 'menu']) S.es.addEventListener(ev, () => { clearTimeout(rt); rt = setTimeout(() => refresh(false), 300); });
+    for (const ev of ['order', 'wa', 'ticket', 'menu', 'reservation']) S.es.addEventListener(ev, () => { clearTimeout(rt); rt = setTimeout(() => refresh(false), 300); });
     S.es.addEventListener('alert', (e) => {
       let d = {}; try { d = JSON.parse(e.data); } catch {}
       toast(`⚠ ${d.order_no || 'An order'} is running late`, 'warn', 8000);
@@ -428,8 +432,8 @@ async function openDrawer(id, quiet) {
 const waPill = (s) => `<span class="pill ${{ sent: 'blue', delivered: 'ok', read: 'ok', failed: 'bad', queued: 'warn', received: '' }[s] || ''}">${esc(s)}</span>`;
 
 /* ---------- admin ---------- */
-const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['tickets', 'Tickets'], ['payments', 'Payments'], ['audit', 'Audit log']];
-const AUTO = new Set(['overview', 'orders', 'notifs', 'tickets', 'payments']);
+const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['reservations', 'Reservations'], ['tickets', 'Tickets'], ['payments', 'Payments'], ['audit', 'Audit log']];
+const AUTO = new Set(['overview', 'orders', 'notifs', 'tickets', 'payments', 'reservations']);
 async function renderAdmin(full) {
   const sn = $('#subnav');
   if (full || !sn.innerHTML) {
@@ -599,6 +603,38 @@ ADMIN.notifs = {
     await loadNotifs();
   },
   load: loadNotifs,
+};
+
+ADMIN.reservations = {
+  async render() { $('#view').innerHTML = '<div class="row" style="margin-bottom:10px;gap:8px;flex-wrap:wrap"><button class="btn sm" data-scope="upcoming">Upcoming</button><button class="btn sm ghost" data-scope="past">Past</button><button class="btn sm ghost" id="tbmgr">Manage tables</button></div><div id="rl"></div>'; this.scope = this.scope || 'upcoming'; $$('[data-scope]').forEach((b) => (b.onclick = () => { this.scope = b.dataset.scope; $$('[data-scope]').forEach((x) => x.classList.toggle('ghost', x !== b)); this.load(); })); $$('[data-scope]').forEach((x) => x.classList.toggle('ghost', x.dataset.scope !== this.scope)); $('#tbmgr').onclick = () => this.tables(); await this.load(); },
+  async load() {
+    const el = $('#rl'); if (!el) return;
+    const rows = await api('GET', `/api/admin/reservations?${bq()}&scope=${this.scope || 'upcoming'}`), tz = S.branch && S.branch.timezone;
+    el.innerHTML = rows.length ? `<div class="tw"><table><tr><th>Ref</th><th>When</th><th>Guest</th><th class="hm">Party</th><th class="hm">Table</th><th>Status</th><th></th></tr>${rows.map((r) => `<tr><td><b>${esc(r.ref)}</b></td><td style="white-space:nowrap">${esc(dtfmt(r.starts_at, tz))}</td><td>${esc(r.name)}<br><span class="mut">${esc(r.phone)}</span><br><span class="mut sm-only">${r.party_size} guests${r.table ? ' · ' + esc(r.table.label) : ''}</span>${r.notes ? `<br><span class="mut">“${esc(r.notes)}”</span>` : ''}</td><td class="hm">${r.party_size}</td><td class="hm">${r.table ? esc(r.table.label) + ' <span class="mut">(' + r.table.seats + ' seats)</span>' : '—'}</td><td>${spill(r.status)}${r.reason ? `<br><span class="mut">${esc(r.reason)}</span>` : ''}</td><td class="racts">${this.acts(r)}</td></tr>`).join('')}</table></div>` : empty(this.scope === 'past' ? 'No past reservations.' : 'No upcoming reservations. Requests from the website appear here.');
+    $$('[data-rs]').forEach((b) => (b.onclick = () => this.act(b.dataset.id, b.dataset.rs)));
+  },
+  acts(r) {
+    const B = (l, a, cls = '') => `<button class="btn sm ${cls}" data-rs="${a}" data-id="${r.id}">${l}</button> `;
+    if (r.status === 'requested') return B('Confirm', 'confirmed', 'pri') + B('Reject', 'rejected', 'hot');
+    if (r.status === 'confirmed') return B('Seated', 'seated', 'pri') + B('No-show', 'no_show') + B('Cancel', 'cancelled', 'hot');
+    if (r.status === 'seated') return B('Completed', 'completed', 'pri');
+    return '';
+  },
+  async act(id, to) {
+    const send = async (extra) => { await api('POST', `/api/admin/reservations/${id}/status`, { status: to, ...extra }); toast('Reservation updated'); this.load(); };
+    if (to === 'confirmed') {
+      const rows = await api('GET', `/api/admin/reservations?${bq()}&scope=upcoming`), r = rows.find((x) => String(x.id) === String(id)), tabs = await api('GET', `/api/admin/branches/${bId()}/tables`);
+      const fit = tabs.filter((t) => t.active && t.seats >= (r ? r.party_size : 1));
+      return modal('Confirm table', `<label>Table (leave on automatic to pick the smallest free one)</label><select name="t"><option value="">Automatic</option>${fit.map((t) => `<option value="${t.id}">${esc(t.label)} · ${t.seats} seats · ${esc(t.area)}</option>`).join('')}</select>`, 'Confirm booking', async (f, fd) => { await send(fd.get('t') ? { table_id: Number(fd.get('t')) } : {}); });
+    }
+    if (to === 'rejected' || to === 'cancelled') return modal(to === 'rejected' ? 'Reject request' : 'Cancel booking', '<label>Reason (the guest is told this on WhatsApp)</label><textarea name="r" required minlength="3"></textarea>', to === 'rejected' ? 'Reject' : 'Cancel booking', async (f, fd) => { await send({ reason: fd.get('r') }); }, { danger: true });
+    try { await send({}); } catch (e) { toast(e.message, 'err', 6000); }
+  },
+  async tables() {
+    const tabs = await api('GET', `/api/admin/branches/${bId()}/tables`);
+    const ov = modal('Tables · ' + (S.branch ? S.branch.name : ''), `<div class="tw"><table><tr><th>Name</th><th>Seats</th><th>Area</th><th>Active</th></tr>${tabs.map((t) => `<tr><td>${esc(t.label)}</td><td>${t.seats}</td><td>${esc(t.area)}</td><td><input type="checkbox" data-tt="${t.id}" ${t.active ? 'checked' : ''} aria-label="Active ${esc(t.label)}"></td></tr>`).join('')}</table></div><h4 style="margin:14px 0 6px">Add a table</h4><div class="row" style="gap:8px;flex-wrap:wrap"><input name="label" placeholder="Name e.g. T8" maxlength="20"><input name="seats" type="number" min="1" max="30" placeholder="Seats" style="max-width:90px"><select name="area"><option>indoor</option><option>outdoor</option><option>private</option></select></div>`, 'Add table', async (f, fd) => { if (!fd.get('label')) throw new Error('Enter a table name.'); await api('POST', `/api/admin/branches/${bId()}/tables`, { label: fd.get('label'), seats: Number(fd.get('seats')), area: fd.get('area') }); toast('Table added'); });
+    $$('[data-tt]', ov).forEach((c) => (c.onchange = async () => { try { await api('PATCH', `/api/admin/tables/${c.dataset.tt}`, { active: c.checked }); toast('Table updated'); } catch (e) { toast(e.message, 'err'); c.checked = !c.checked; } }));
+  },
 };
 
 ADMIN.tickets = {

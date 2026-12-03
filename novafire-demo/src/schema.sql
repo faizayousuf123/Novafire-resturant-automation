@@ -176,3 +176,18 @@ CREATE TABLE IF NOT EXISTS faq(
   id INTEGER PRIMARY KEY, branch_id INTEGER, question TEXT NOT NULL, answer TEXT NOT NULL, keywords TEXT NOT NULL
 );
 CREATE TABLE IF NOT EXISTS app_state(key TEXT PRIMARY KEY, value TEXT);
+
+-- Table reservations
+CREATE TABLE IF NOT EXISTS dining_tables(
+  id INTEGER PRIMARY KEY, branch_id INTEGER NOT NULL REFERENCES branches(id), label TEXT NOT NULL,
+  seats INTEGER NOT NULL, area TEXT NOT NULL DEFAULT 'indoor', active INTEGER NOT NULL DEFAULT 1,
+  UNIQUE(branch_id,label)
+);
+CREATE TABLE IF NOT EXISTS reservations(
+  id INTEGER PRIMARY KEY, ref TEXT UNIQUE NOT NULL, token TEXT UNIQUE NOT NULL,
+  branch_id INTEGER NOT NULL REFERENCES branches(id), customer_id INTEGER, name TEXT NOT NULL, phone TEXT NOT NULL,
+  party_size INTEGER NOT NULL, starts_at TEXT NOT NULL, ends_at TEXT NOT NULL,
+  status TEXT NOT NULL DEFAULT 'requested', table_id INTEGER REFERENCES dining_tables(id),
+  notes TEXT, reason TEXT, idem TEXT UNIQUE, created_at TEXT NOT NULL, updated_at TEXT NOT NULL
+);
+CREATE INDEX IF NOT EXISTS ix_rsv_branch_time ON reservations(branch_id, starts_at);
