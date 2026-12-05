@@ -84,3 +84,13 @@ messages (simulated). Admin screen: **Admin → Reservations** (list, confirm/re
 API: `GET /api/branches/:code/reservation-slots`, `POST /api/reservations`, `GET /api/reservations/:token`,
 `POST /api/reservations/:token/cancel`, and `/api/admin/reservations`, `/api/admin/branches/:id/tables` for staff.
 Not built: reminders before the booking and automatic no-show marking.
+
+## Status and next version
+
+Complete and tested: website ordering, kitchen / dispatch / rider / admin screens, role-based access, simulated WhatsApp, sandbox payments, multi-branch settings, table reservations. Works on desktop, tablet and phone (checked at 390, 820 and 1440 px wide, no sideways scrolling).
+
+Ideas for a next version (not built):
+- Broadcast a ready order to nearby riders, who answer "I'm on my way" or "Out of route"; the nearest rider gets the job (needs live rider GPS).
+- Customer feedback ratings and order history.
+- Menu photo upload in admin; reminders before reservations.
+- A real payment provider and the live WhatsApp Business API (both need live credentials).
