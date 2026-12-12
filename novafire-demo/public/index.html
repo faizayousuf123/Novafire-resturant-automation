@@ -310,6 +310,7 @@ footer p{color:#b7b9c1;font-size:14px;margin:12px 0 0;max-width:36ch}
 .loc{display:flex;gap:8px;align-items:center;flex-wrap:wrap;font-size:13px}.loc button{padding:9px 14px;border-radius:99px;border:1.5px solid var(--ink);background:transparent;font:inherit;font-weight:700;cursor:pointer}
 .place{width:100%;justify-content:center;margin-top:10px;cursor:pointer;font:inherit;font-weight:700;font-size:16px}.place[disabled]{opacity:.45;cursor:not-allowed}
 .send.alt{background:transparent;color:var(--ink);border-color:var(--line);font-size:13px;padding:10px}
+.btn.cont{display:block;width:100%;margin:0 0 10px;background:#fff;color:var(--ink);border:2px solid var(--ink);font-weight:700}
 .res{border-radius:16px;padding:14px;margin-top:12px;font-size:14px}.res.ok{background:#e9ffc2;border:1px solid #b9e24a}.res.bad{background:#ffe3da;border:1px solid #ffb9a3}.res a{font-weight:700;text-decoration:underline}
 .item .soldout{background:#ddd!important;color:#666!important;cursor:not-allowed}.item .low{font-size:12px;color:var(--hot);font-weight:700}
 .ask{position:fixed;left:16px;bottom:calc(16px + env(safe-area-inset-bottom,0px));z-index:60;border:0;background:var(--ink);color:var(--lime);font:inherit;font-weight:700;padding:13px 18px;border-radius:99px;cursor:pointer;box-shadow:0 10px 30px rgba(0,0,0,.25)}
@@ -360,6 +361,7 @@ footer p{color:#b7b9c1;font-size:14px;margin:12px 0 0;max-width:36ch}
     </div>
     <div class="tot" id="tot"></div>
   </div>
+  <button class="btn cont" id="cont" type="button">← Continue shopping</button>
   <button class="btn p place" id="place" hidden>Place order</button>
   <div id="res"></div>
   <a class="btn wa send" id="send" href="#" target="_blank" rel="noopener" aria-disabled="true">Send order on WhatsApp</a>
@@ -573,6 +575,7 @@ function renderCart(){
   $('#hint').textContent=!keys.length?'Add something tasty to your bag.':LIVE?(canPlace().why||'Your order is saved the moment you place it. You will get WhatsApp updates.'):(mode()==='Home delivery'&&!ad?'Add your delivery address so we can find you.':'This opens WhatsApp with your order ready to send.');if(LIVE){const b=$('#place');b.disabled=!!canPlace().why;b.textContent=scheduled()?'Schedule order':'Place order'}
 }
 const openCart=()=>{document.body.classList.add('open');$('#drawer').setAttribute('aria-hidden','false');renderCart()};
+$('#cont').onclick=()=>{closeCart();const m=document.querySelector('[id^="menu-"]');if(m)setTimeout(()=>m.scrollIntoView({behavior:'smooth'}),150)};
 const closeCart=()=>{document.body.classList.remove('open');$('#drawer').setAttribute('aria-hidden','true')};
 document.addEventListener('click',e=>{
   const t=e.target.closest('[data-add],[data-inc],[data-dec],[data-open],[data-close],[data-scroll]');if(!t)return;
