@@ -85,6 +85,18 @@ API: `GET /api/branches/:code/reservation-slots`, `POST /api/reservations`, `GET
 `POST /api/reservations/:token/cancel`, and `/api/admin/reservations`, `/api/admin/branches/:id/tables` for staff.
 Not built: reminders before the booking and automatic no-show marking.
 
+## Dine-in by QR, kitchen display, waiter, bills (v3)
+
+**Flow.** Customer scans the QR on a table (`/t/<token>`) → orders (name + phone) → "Thank you" page shows the order, the total and where to send money (bank / Easypaisa / JazzCash) → the order appears at once on the admin and kitchen screens with a bell, banner and sound → kitchen *Accepts* (sets prep time), *Preparing*, *Ready* → waiter marks *Served* → a draft invoice for the table is created automatically → when the guests finish, the waiter or admin taps *Meal finished: send bill* → the bill appears on the customer's order page and can be shared as plain text on WhatsApp from the staff member's own phone (free, no link). Online customers use the normal website (no QR) with delivery or pickup and the same payment page. Cash on delivery stays available. There is no POS, cashier or counter ordering.
+
+**Roles.** `admin` (super admin: everything), `kitchen` (table, food, quantity, instructions, prep status only), `waiter` (dine-in ready/serve, meal finished), `dispatch`, `rider` (own deliveries only). Restrictions are enforced in the API: the kitchen/waiter responses do not contain prices, totals, payment data or customer contact details (see `test/brief.test.js`). Sessions last 7 days, so staff log in once.
+
+**Payments.** Bank transfer, Easypaisa and JazzCash are *manual*: the customer submits a transaction ID (and optional screenshot); an admin verifies it against the real statement by typing the exact amount received. A claim alone never marks an order paid. Admin can also record cash / card-machine payments. Reports count only verified/recorded payments as revenue; pending amounts are shown separately. Card/JazzCash/Easypaisa *online* buttons remain a sandbox.
+
+**Admin screens.** Payment proofs, Table bills (create/print invoice with amount in words), Reports (by table, channel, method, CSV), Table QR codes (print), Reservations.
+
+**Honest limits.** WhatsApp is a simulation (a real Business API account is needed for automatic messages). No real payment gateway: bank/wallet confirmation is manual. Menu items have no variations/modifiers (only free-text instructions). Waiters see all dine-in tables of the branch (no per-waiter table assignment yet). The demo bank details are placeholders.
+
 ## Status and next version
 
 Complete and tested: website ordering, kitchen / dispatch / rider / admin screens, role-based access, simulated WhatsApp, sandbox payments, multi-branch settings, table reservations. Works on desktop, tablet and phone (checked at 390, 820 and 1440 px wide, no sideways scrolling).

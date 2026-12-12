@@ -1,6 +1,7 @@
 import http from 'node:http';
 import { loadConfig } from './config.js';
 import { openDb } from './db.js';
+import { migrate } from './migrate.js';
 import { seed } from './seed.js';
 import { ensureDefaultTables } from './reservations.js';
 import { Bus } from './bus.js';
@@ -11,6 +12,7 @@ import { startJobs, tick } from './jobs.js';
 export function createCtx(over = {}, env = process.env) {
   const cfg = loadConfig(env, over.cfg || {});
   const db = openDb(over.db || cfg.dbPath);
+  migrate(db);
   seed(db);
   ensureDefaultTables(db);
   return { cfg, db, bus: new Bus(), now: over.now || (() => new Date()), autoKick: over.autoKick, simReceipts: over.simReceipts, publicUrl: over.publicUrl || '' };

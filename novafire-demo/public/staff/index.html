@@ -118,6 +118,8 @@ tr:last-child td{border-bottom:0}
 .f input[type=text],.f input[type=number],.f input[type=email],.f select{width:100%}
 .checks{display:flex;flex-wrap:wrap;gap:12px;margin:6px 0}.checks label{display:flex!important;align-items:center;gap:6px;margin:0!important;color:var(--ink)!important;font-size:.9rem!important}
 .thumb{width:44px;height:44px;border-radius:8px;object-fit:cover;background:#222}
+.alertbar{position:sticky;top:0;z-index:30;background:var(--hot);color:#fff;padding:10px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-weight:700}
+.alertbar.snd{background:#3a3f55}.alertbar .btn{margin:0}
 .state{text-align:center;color:var(--mut);padding:40px 10px}
 .hrs{display:grid;grid-template-columns:70px repeat(2,minmax(0,1fr));gap:6px 10px;align-items:center}
 .hrs .iv{display:flex;gap:4px;align-items:center;flex-wrap:wrap}
@@ -231,6 +233,7 @@ function tabList() {
   const t = [];
   if (hasRole('kitchen')) t.push(['kitchen', 'Kitchen']);
   if (hasRole('dispatch')) t.push(['dispatch', 'Dispatch']);
+  if (S.me.roles.includes('waiter') || isAdmin()) t.push(['waiter', 'Waiter']);
   if (S.me.roles.includes('rider') || isAdmin()) t.push(['rider', 'Rider']);
   if (isAdmin()) t.push(['admin', 'Admin']);
   return t;
@@ -273,12 +276,13 @@ async function refresh(full) {
   if (!S.me || !S.tab) return;
   if (document.querySelector('.ov')) return; // don't disturb an open dialog
   await safe(async () => {
-    if (S.tab === 'admin') { await renderAdmin(full); }
+    if (S.tab === 'admin') { await renderAdmin(full); if (full || !S.adminOrders) { /* alerts need the live list */ } try { S.adminOrders = await api('GET', `/api/staff/orders?scope=active&${bq()}`); checkAlerts(S.adminOrders); } catch {} }
     else {
       const sn = $('#subnav'); if (sn) sn.innerHTML = '';
       S.orders = await api('GET', `/api/staff/orders?scope=active&${bq()}`);
       if (S.tab === 'dispatch' && hasRole('dispatch')) { try { S.riders = await api('GET', `/api/staff/riders?${bq()}`); } catch { S.riders = []; } }
-      ({ kitchen: viewKitchen, dispatch: viewDispatch, rider: viewRider })[S.tab]();
+      checkAlerts(S.orders);
+      ({ kitchen: viewKitchen, dispatch: viewDispatch, rider: viewRider, waiter: viewWaiter })[S.tab]();
     }
     if (S.drawerId) openDrawer(S.drawerId, true);
   });
@@ -303,7 +307,7 @@ function itemsHtml(o) { return `<ul class="items">${o.items.map((i) => `<li><b>$
 function notesHtml(o) { return o.notes ? `<div class="note ${/allerg|gluten|nut|dairy|lactose/i.test(o.notes) ? 'allergy' : ''}">📝 ${esc(o.notes)}</div>` : ''; }
 function card(o, acts, extra = '') {
   return `<div class="card ${o.is_late ? 'late' : ''}"><div class="ch"><button class="no" data-act="open" data-id="${o.id}">${esc(o.order_no)}</button><span class="badge t-${esc(o.order_type)}">${esc(TYPE[o.order_type])}</span>${o.is_late ? '<span class="badge late">Late</span>' : ''}</div>
-  <div>${esc(first(o.customer_name))}${o.table_no ? ` · Table ${esc(o.table_no)}` : ''} <span class="mut">· ${esc(o.payment_method)} ${esc(o.payment_status)}</span></div>
+  <div>${o.customer_name != null ? esc(first(o.customer_name)) : ''}${o.table_no ? `${o.customer_name != null ? ' · ' : ''}<b>Table ${esc(o.table_no)}</b>` : ''} ${o.payment_method ? `<span class="mut">· ${esc(o.payment_method)} ${esc(o.payment_status)}</span>` : ''}</div>
   ${itemsHtml(o)}${notesHtml(o)}${etaHtml(o)}${extra}${acts ? `<div class="acts">${acts}</div>` : ''}</div>`;
 }
 const B = (label, act, id, cls = '', data = '') => `<button class="btn ${cls}" data-act="${act}" data-id="${id}" ${data}>${esc(label)}</button>`;
@@ -312,27 +316,77 @@ const lateBtn = (o) => (o.is_late && ['confirmed', 'preparing', 'ready', 'dispat
 
 /* ---------- kitchen ---------- */
 function viewKitchen() {
+  const acked = (o) => o.acknowledged || o.kitchen_ack_at;
   const lanes = [
-    ['Needs review', (o) => o.status === 'pending_review'], ['Scheduled', (o) => o.status === 'scheduled'],
-    ['Confirmed', (o) => o.status === 'confirmed'], ['Preparing', (o) => o.status === 'preparing'], ['Ready', (o) => o.status === 'ready'],
+    ['Needs review', (o) => ['pending_review', 'scheduled'].includes(o.status)],
+    ['New', (o) => o.status === 'confirmed' && !o.accepted_at], ['Accepted', (o) => o.status === 'confirmed' && o.accepted_at],
+    ['Preparing', (o) => o.status === 'preparing'], ['Ready', (o) => o.status === 'ready'],
   ];
   const acts = (o) => {
-    const c = canCancel(o) ? B('Cancel', 'cancel', o.id, 'ghost sm') : '';
+    const c = canCancel(o) && isAdmin() ? B('Cancel', 'cancel', o.id, 'ghost sm') : '';
     switch (o.status) {
-      case 'pending_review': return B('Confirm', 'tr', o.id, 'pri', 'data-to="confirmed"') + B('Reject', 'reject', o.id, 'hot') + c;
+      case 'pending_review': return B('Confirm', 'tr', o.id, 'pri', 'data-to="confirmed"') + (isAdmin() ? B('Reject', 'reject', o.id, 'hot') : '') + c;
       case 'scheduled': return B('Confirm now', 'tr', o.id, 'sm', 'data-to="confirmed"') + c;
-      case 'confirmed': return B('Start preparing', 'tr', o.id, 'pri', 'data-to="preparing"') + lateBtn(o) + c;
+      case 'confirmed': return (o.accepted_at ? '' : B('Accept & set time', 'accept', o.id, 'pri')) + B('Start preparing', 'tr', o.id, o.accepted_at ? 'pri' : '', 'data-to="preparing"') + lateBtn(o) + c;
       case 'preparing': return B('Mark ready', 'tr', o.id, 'pri', 'data-to="ready"') + lateBtn(o) + c;
-      case 'ready':
-        return (o.order_type === 'pickup' ? B('Collected', 'tr', o.id, 'pri', 'data-to="collected"') : o.order_type === 'dine_in' ? B('Served', 'tr', o.id, 'pri', 'data-to="served"') : '') + lateBtn(o) + c;
+      case 'ready': return (o.order_type === 'pickup' ? B('Collected', 'tr', o.id, 'pri', 'data-to="collected"') : o.order_type === 'dine_in' ? '<span class="pill ok">Waiter will serve</span>' : '') + lateBtn(o) + c;
       default: return '';
     }
   };
+  const extra = (o) => (o.order_type === 'dine_in' && o.table_no ? '' : '') + (o.accepted_at && o.prep_minutes ? `<div class="mut">Prep time: ${o.prep_minutes} min</div>` : '') + (o.status === 'ready' && o.order_type === 'delivery' ? `<div class="mut">${o.rider ? 'Rider: ' + esc(o.rider.name) : '🛵 Waiting for dispatch'}</div>` : '') + (!acked(o) && ['confirmed', 'pending_review'].includes(o.status) ? '<div class="pill warn" style="align-self:flex-start">NEW</div>' : '');
   $('#view').innerHTML = `<div class="lanes">${lanes.map(([name, f]) => {
     const list = S.orders.filter(f).sort((a, b) => a.id - b.id);
-    return `<section class="lane"><h2 class="disp">${name} <span class="n">${list.length}</span></h2><div class="cards">${list.length ? list.map((o) => card(o, acts(o), o.status === 'ready' && o.order_type === 'delivery' ? `<div class="mut">${o.rider ? 'Rider: ' + esc(o.rider.name) : '🛵 Waiting for dispatch'}</div>` : '')).join('') : '<div class="empty">Nothing here</div>'}</div></section>`;
+    return `<section class="lane"><h2 class="disp">${name} <span class="n">${list.length}</span></h2><div class="cards">${list.length ? list.map((o) => card(o, acts(o), extra(o))).join('') : '<div class="state">—</div>'}</div></section>`;
   }).join('')}</div>`;
   updateEtas();
+}
+
+/* ---------- new-order bell: banner + sound, deduplicated, acknowledge once ---------- */
+const AL = { ctx: null, on: false, timer: null, ids: new Set(), dismissed: new Set() };
+function enableSound() {
+  try { AL.ctx = AL.ctx || new (window.AudioContext || window.webkitAudioContext)(); AL.ctx.resume(); AL.on = AL.ctx.state === 'running'; } catch { AL.on = false; }
+  if (AL.on) beep(); drawAlert();
+}
+function beep() {
+  if (!AL.on || !AL.ctx) return;
+  try { [880, 1175].forEach((f, i) => { const o = AL.ctx.createOscillator(), g = AL.ctx.createGain(); o.frequency.value = f; o.connect(g); g.connect(AL.ctx.destination); const t = AL.ctx.currentTime + i * 0.22; g.gain.setValueAtTime(0.0001, t); g.gain.exponentialRampToValueAtTime(0.3, t + 0.02); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2); o.start(t); o.stop(t + 0.22); }); } catch {}
+}
+function checkAlerts(list) {
+  if (!S.me || !(hasRole('kitchen') || isAdmin())) return;
+  const fresh = (list || []).filter((o) => ['confirmed', 'pending_review'].includes(o.status) && !o.accepted_at && !(o.acknowledged || o.kitchen_ack_at));
+  const ids = new Set(fresh.map((o) => o.id));
+  const added = [...ids].some((id) => !AL.ids.has(id) && !AL.dismissed.has(id));
+  AL.ids = ids; AL.list = fresh;
+  if (added) beep();
+  clearInterval(AL.timer); AL.timer = ids.size ? setInterval(beep, 8000) : null;
+  drawAlert();
+}
+function drawAlert() {
+  let bar = $('#alertbar');
+  const n = (AL.list || []).length;
+  if (!n && AL.on) { if (bar) bar.remove(); return; }
+  if (!bar) { bar = document.createElement('div'); bar.id = 'alertbar'; const h = $('header'); h.after(bar); }
+  const names = (AL.list || []).slice(0, 6).map((o) => (o.table_no ? 'Table ' + o.table_no : o.order_no)).join(', ');
+  bar.className = 'alertbar' + (n ? '' : ' snd');
+  bar.innerHTML = (n ? `<span>🔔 ${n} new order${n > 1 ? 's' : ''}: ${esc(names)}</span><button class="btn" id="ackall">Acknowledge</button>` : '<span>🔕 Sound is off</span>')
+    + (AL.on ? '' : '<button class="btn pri" id="snd">🔊 Turn on bell sound</button><span style="font-weight:400">(browsers need one tap before they can play sound)</span>');
+  const a = $('#ackall'); if (a) a.onclick = async () => { for (const o of AL.list || []) { AL.dismissed.add(o.id); try { await api('POST', `/api/staff/orders/${o.id}/ack`, {}); } catch {} } AL.list = []; clearInterval(AL.timer); drawAlert(); refresh(false); };
+  const sb = $('#snd'); if (sb) sb.onclick = enableSound;
+}
+document.addEventListener('click', () => { if (!AL.on && S.me && (hasRole('kitchen') || isAdmin())) enableSound(); }, { once: false });
+
+/* ---------- waiter ---------- */
+function viewWaiter() {
+  const dine = S.orders.filter((o) => o.order_type === 'dine_in');
+  const col = (title, list, act) => `<h2 class="sec disp">${title} <span class="mut">(${list.length})</span></h2><div class="cols">${list.length ? list.map((o) => card(o, act(o))).join('') : '<div class="state">Nothing here.</div>'}</div>`;
+  const ready = dine.filter((o) => o.status === 'ready'), cooking = dine.filter((o) => ['confirmed', 'preparing'].includes(o.status));
+  $('#view').innerHTML = col('Ready to serve', ready, (o) => B('Served ✓', 'tr', o.id, 'pri', 'data-to="served"')) + col('Being cooked', cooking, () => '');
+  api('GET', `/api/staff/orders?scope=done&${bq()}`).then((done) => {
+    const sv = done.filter((o) => o.order_type === 'dine_in' && o.status === 'served');
+    const seen = new Set(); const byTable = sv.filter((o) => !seen.has(o.table_no) && seen.add(o.table_no));
+    const el = $('#view'); if (!el || S.tab !== 'waiter') return;
+    el.insertAdjacentHTML('beforeend', col('Served: when the guests finish', byTable, (o) => B('Meal finished: send bill', 'finish', o.id, 'hot')));
+  }).catch(() => {});
 }
 
 /* ---------- dispatch ---------- */
@@ -361,7 +415,7 @@ function viewRider() {
   const mine = S.orders.filter((o) => o.rider_id === S.me.id).sort((a, b) => a.id - b.id);
   const go = mine.filter((o) => o.status === 'dispatched'), soon = mine.filter((o) => o.status !== 'dispatched');
   const mk = (o) => {
-    const cash = o.payment_status === 'unpaid' ? `<div class="note allergy" style="background:rgba(201,255,59,.12);border-color:var(--lime);color:var(--lime)">💵 Collect cash: <b>${esc(money(o.total, o.currency))}</b></div>` : `<div class="pill ok" style="align-self:flex-start">Paid · ${esc(o.payment_method)}</div>`;
+    const cash = o.payment_status === 'unpaid' ? `<div class="note allergy" style="background:rgba(201,255,59,.12);border-color:var(--lime);color:var(--lime)">💵 Collect cash: <b>${esc(money(o.cash_due != null ? o.cash_due : o.total, o.currency))}</b></div>` : `<div class="pill ok" style="align-self:flex-start">Paid</div>`;
     return `<div class="card ${o.is_late ? 'late' : ''}"><div class="ch"><b class="no" style="text-decoration:none">${esc(o.order_no)}</b>${o.is_late ? '<span class="badge late">Late</span>' : ''}</div>
     <div style="font-size:1.25rem;font-weight:700">${esc(o.customer_name)}</div>
     <div>📞 <a href="tel:${esc(o.phone)}">${esc(o.phone)}</a></div>
@@ -381,6 +435,9 @@ async function transition(id, to, reason) {
 document.addEventListener('click', (e) => {
   const b = e.target.closest('[data-act]'); if (!b || b.tagName === 'SELECT') return;
   const id = Number(b.dataset.id), act = b.dataset.act;
+  if (act === 'accept') return modal('Accept order', '<div class="mut">Tell the counter how long this will take.</div><label>Estimated preparation time (minutes)</label><input type="number" name="m" min="5" max="180" value="20" required>', 'Accept', async (f, fd) => { await api('POST', `/api/staff/orders/${id}/accept`, { prep_minutes: Number(fd.get('m')) }); toast('Order accepted', 'ok', 2500); await refresh(false); });
+  if (act === 'finish') return safe(async () => { const r = await api('POST', `/api/staff/orders/${id}/finish-meal`); toast(r.already ? 'Bill was already sent' : `Bill ${r.number} sent to the customer's order page`, 'ok', 5000); if (r.share) { const link = 'https://wa.me/' + String(r.share.phone).replace(/\D/g, '') + '?text=' + encodeURIComponent(r.share.text); modal('Bill ready', '<div class="mut">The bill is now on the customer\'s order screen. You can also send it from your own WhatsApp (free, plain text, no link):</div><pre style="white-space:pre-wrap;background:#0003;padding:10px;border-radius:8px;font-size:.85rem">' + esc(r.share.text) + '</pre><a class="btn pri" target="_blank" rel="noopener" href="' + esc(link) + '">Open WhatsApp</a>', 'Done', async () => {}); } await refresh(false); });
+  if (act === 'recpay') return modal('Record payment received', '<div class="mut">Only confirm this after you have the money or have seen it in the bank / wallet statement.</div><label>How was it paid?</label><select name="m"><option value="cash">Cash</option><option value="bank_transfer">Bank transfer</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option><option value="card_machine">Card machine</option></select><label>Reference (optional)</label><input type="text" name="r" maxlength="60">', 'Mark as paid', async (f, fd) => { await api('POST', `/api/admin/orders/${id}/record-payment`, { method: fd.get('m'), reference: fd.get('r') }); toast('Payment recorded', 'ok'); await refresh(false); });
   if (act === 'open') return openDrawer(id);
   if (act === 'tr') return transition(id, b.dataset.to);
   if (act === 'reject') return reasonModal('Reject order', 'Reason shown to the customer', 'Reject order', (r) => transition(id, 'rejected', r));
@@ -404,12 +461,21 @@ async function openDrawer(id, quiet) {
   let riders = [];
   if (o.order_type === 'delivery' && hasRole('dispatch') && ['confirmed', 'preparing', 'ready'].includes(o.status)) { try { riders = await api('GET', `/api/staff/riders?branch=${encodeURIComponent(o.branch.code)}`); } catch {} }
   S.riders = riders.length ? riders : S.riders;
+  if (o.total === undefined && o.customer_name === undefined) {
+    let d0 = $('#drawer'); if (!d0) { d0 = document.createElement('aside'); d0.id = 'drawer'; d0.className = 'drawer'; document.body.appendChild(d0); }
+    d0.innerHTML = `<div class="row"><h3 class="disp grow">${esc(o.order_no)}</h3><button class="btn sm ghost" data-act="close-drawer">✕ Close</button></div><div class="row">${spill(o.status)} <span class="badge t-${esc(o.order_type)}">${esc(TYPE[o.order_type])}</span></div>
+    <div class="kv">${o.table_no ? `<span>Table</span><span><b>${esc(o.table_no)}</b></span>` : ''}<span>Arrived</span><span>${esc(tfmt(o.created_at, o.branch.timezone))}</span>${o.prep_minutes ? `<span>Prep time</span><span>${o.prep_minutes} min</span>` : ''}</div>${notesHtml(o)}<ul class="items">${o.items.map((i) => `<li><b>${i.qty}×</b> ${esc(i.name)}</li>`).join('')}</ul>`;
+    return;
+  }
   const tz = o.branch.timezone;
   const acts = [];
   const T = (label, to, cls = '') => acts.push(`<button class="btn ${cls}" data-act="tr" data-id="${o.id}" data-to="${to}">${label}</button>`);
   if (o.status === 'pending_review') { T('Confirm', 'confirmed', 'pri'); acts.push(B('Reject', 'reject', o.id, 'hot')); }
   if (o.status === 'scheduled') T('Confirm now', 'confirmed');
+  if (o.status === 'confirmed' && isAdmin() && !o.accepted_at) acts.push(B('Accept & set time', 'accept', o.id, ''));
   if (o.status === 'confirmed') T('Start preparing', 'preparing', 'pri');
+  if (isAdmin() && o.payment_status !== 'paid' && !['awaiting_payment', 'cancelled', 'rejected'].includes(o.status)) acts.push(B('Record payment received', 'recpay', o.id, ''));
+  if (isAdmin() && o.order_type === 'dine_in' && o.status === 'served') acts.push(B('Meal finished: send bill', 'finish', o.id, 'hot'));
   if (o.status === 'preparing') T('Mark ready', 'ready', 'pri');
   if (o.status === 'ready') { if (o.order_type === 'pickup') T('Collected', 'collected', 'pri'); if (o.order_type === 'dine_in') T('Served', 'served', 'pri'); if (o.order_type === 'delivery' && o.rider_id) T('Dispatch', 'dispatched', 'pri'); }
   if (o.status === 'dispatched') T('Mark delivered', 'delivered', 'pri');
@@ -432,8 +498,8 @@ async function openDrawer(id, quiet) {
 const waPill = (s) => `<span class="pill ${{ sent: 'blue', delivered: 'ok', read: 'ok', failed: 'bad', queued: 'warn', received: '' }[s] || ''}">${esc(s)}</span>`;
 
 /* ---------- admin ---------- */
-const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['reservations', 'Reservations'], ['tickets', 'Tickets'], ['payments', 'Payments'], ['audit', 'Audit log']];
-const AUTO = new Set(['overview', 'orders', 'notifs', 'tickets', 'payments', 'reservations']);
+const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['reservations', 'Reservations'], ['tickets', 'Tickets'], ['proofs', 'Payment proofs'], ['bills', 'Table bills'], ['reports', 'Reports'], ['qr', 'Table QR codes'], ['payments', 'Sandbox payments'], ['audit', 'Audit log']];
+const AUTO = new Set(['overview', 'orders', 'notifs', 'tickets', 'payments', 'reservations', 'proofs']);
 async function renderAdmin(full) {
   const sn = $('#subnav');
   if (full || !sn.innerHTML) {
@@ -456,7 +522,7 @@ ADMIN.overview = {
       const maxType = Math.max(1, ...Object.values(t.by_type));
       const KIND = { late: 'bad', review: 'warn', unassigned: 'warn', whatsapp: 'bad', whatsapp_retry: 'warn', stock: 'warn', ticket: 'blue', payment: 'warn' };
       return `<div class="row" style="margin-bottom:12px"><h2 class="disp" style="font-size:2rem">${esc(x.branch.name)}</h2><span class="pill ${st.open ? 'ok' : 'bad'}">${st.open ? 'Open' : 'Closed'}${st.reason && st.reason !== 'hours' ? ' · ' + esc(st.reason.replace('_', ' ')) : ''}</span><span class="mut">${st.open ? (st.closesLabel ? 'closes ' + esc(st.closesLabel) : '') : (st.nextOpenLabel ? 'opens ' + esc(st.nextOpenLabel) : '')}</span></div>
-      <div class="tiles"><div class="tile"><div class="v">${t.orders}</div><div class="l">Orders today</div></div><div class="tile"><div class="v">${esc(money(t.revenue, cur))}</div><div class="l">Revenue (completed)</div></div><div class="tile"><div class="v">${esc(money(t.avg_order, cur))}</div><div class="l">Avg order</div></div><div class="tile"><div class="v">${x.attention.length}</div><div class="l">Need attention</div></div></div>
+      <div class="tiles"><div class="tile"><div class="v">${t.orders}</div><div class="l">Orders today</div></div><div class="tile"><div class="v">${esc(money(t.revenue, cur))}</div><div class="l">Revenue (paid only)</div></div><div class="tile"><div class="v">${esc(money(t.avg_order, cur))}</div><div class="l">Avg order</div></div><div class="tile"><div class="v">${x.attention.length}</div><div class="l">Need attention</div></div></div>
       <div class="two"><div class="panel"><h3 class="disp" style="font-size:1.4rem;margin-bottom:6px">Needs attention</h3>${x.attention.length ? x.attention.map((a) => `<div class="att"><span class="pill ${KIND[a.kind] || ''}">${esc(a.kind.replace('_', ' '))}</span><span>${a.order_id ? `<button class="no" style="font-size:1rem;font-family:inherit" data-act="open" data-id="${a.order_id}">${esc(a.order_no)}</button> ` : ''}${esc(a.text)}</span></div>`).join('') : '<div class="mut">All clear ✔</div>'}</div>
       <div class="panel"><h3 class="disp" style="font-size:1.4rem;margin-bottom:6px">By type</h3>${Object.entries(t.by_type).map(([k, v]) => `<div>${esc(TYPE[k] || k)} <b>${v}</b></div><div class="bar"><i style="width:${(v / maxType) * 100}%"></i></div>`).join('') || '<div class="mut">No orders yet today.</div>'}
       <h3 class="disp" style="font-size:1.4rem;margin:10px 0 6px">By status</h3><div class="row">${Object.entries(t.by_status).map(([k, v]) => `${spill(k)} <b>${v}</b>`).join(' ') || '<span class="mut">—</span>'}</div></div>
@@ -644,6 +710,86 @@ ADMIN.tickets = {
     const rows = await api('GET', '/api/admin/tickets');
     el.innerHTML = rows.length ? `<div class="tw"><table><tr><th>#</th><th>Kind</th><th>From</th><th>Message</th><th>Status</th><th></th></tr>${rows.map((t) => `<tr><td>${t.id}</td><td><span class="pill ${t.status === 'open' ? 'warn' : ''}">${esc(String(t.kind).replace('_', ' '))}</span></td><td>${esc(t.phone || t.name || t.source || '')}${t.order_no ? '<br><b>' + esc(t.order_no) + '</b>' : ''}</td><td style="min-width:240px">${esc(t.message)}${t.resolution ? `<br><span class="mut">✔ ${esc(t.resolution)} — ${esc(t.resolved_by || '')}</span>` : ''}</td><td>${esc(t.status)}</td><td>${t.status === 'open' ? `<button class="btn sm pri" data-tres="${t.id}">Resolve</button>` : ''}</td></tr>`).join('')}</table></div>` : empty('No support tickets.');
     $$('[data-tres]').forEach((x) => (x.onclick = () => modal('Resolve ticket #' + x.dataset.tres, '<label>What was done / replied?</label><textarea name="r" required minlength="3"></textarea>', 'Resolve', async (f, fd) => { await api('POST', `/api/admin/tickets/${x.dataset.tres}/resolve`, { resolution: fd.get('r') }); toast('Ticket resolved'); this.load(); })));
+  },
+};
+
+ADMIN.proofs = {
+  async render() {
+    const b = (await api('GET', `/api/admin/branches/${bId()}`));
+    const d = (b.settings && b.settings.bank_details) || {};
+    $('#view').innerHTML = `<div class="panel" style="margin-bottom:14px"><h3 class="disp" style="font-size:1.4rem">Where customers send money (shown on their order page)</h3>
+    <form id="bkf" class="f"><div><label>Account title</label><input type="text" name="account_title" value="${esc(d.account_title)}"></div><div><label>Bank</label><input type="text" name="bank" value="${esc(d.bank)}"></div><div><label>Account no.</label><input type="text" name="account_no" value="${esc(d.account_no)}"></div><div><label>IBAN</label><input type="text" name="iban" value="${esc(d.iban)}"></div><div><label>Easypaisa</label><input type="text" name="easypaisa" value="${esc(d.easypaisa)}"></div><div><label>JazzCash</label><input type="text" name="jazzcash" value="${esc(d.jazzcash)}"></div><div><button class="btn pri">Save</button></div></form>
+    <div class="mut">Placeholders only in this demo. Never put real account numbers in a public demo.</div></div>
+    <div class="mut" style="margin-bottom:8px">A customer saying "I paid" does nothing by itself. You confirm only after you see the money in your bank or wallet.</div><div id="pl"></div>`;
+    $('#bkf').onsubmit = (e) => { e.preventDefault(); const o = Object.fromEntries(new FormData(e.target)); safe(async () => { await api('PATCH', `/api/admin/branches/${bId()}`, { settings: { bank_details: o } }); toast('Saved', 'ok'); }); };
+    await this.load();
+  },
+  async load() {
+    const el = $('#pl'); if (!el) return;
+    const rows = await api('GET', `/api/admin/proofs?status=all&branch=${bId()}`);
+    el.innerHTML = rows.length ? `<div class="tw"><table><tr><th>Order</th><th>Customer</th><th>Claimed via</th><th>Txn ID</th><th>Amount due</th><th>Status</th><th></th></tr>${rows.map((p) => `<tr><td>${esc(p.order_no)}</td><td>${esc(p.customer_name)}<br><small class="mut">${esc(p.phone)}</small></td><td>${esc(p.method)}${p.payer_name ? '<br><small class="mut">' + esc(p.payer_name) + '</small>' : ''}</td><td>${esc(p.txn_ref)}</td><td>${esc(money(p.total, p.currency))}</td><td>${spill(p.status === 'submitted' ? 'pending' : p.status)}</td>
+    <td class="racts">${p.status === 'submitted' ? `<button class="btn sm pri" data-pv="${p.id}" data-total="${p.total}">Verify</button><button class="btn sm hot" data-pr="${p.id}">Reject</button>` : ''}${p.has_screenshot ? `<button class="btn sm ghost" data-ps="${p.id}">Screenshot</button>` : ''}</td></tr>`).join('')}</table></div>` : empty('No payment proofs yet.');
+    $$('[data-pv]').forEach((x) => (x.onclick = () => modal('Verify payment', `<div class="mut">Check your bank / wallet statement. Type the exact amount you received (in ${esc(S.branch.currency)}). Expected: <b>${(Number(x.dataset.total) / 100).toFixed(2)}</b></div><label>Amount received</label><input type="number" step="0.01" name="a" required>`, 'Confirm payment received', async (f, fd) => { await api('POST', `/api/admin/proofs/${x.dataset.pv}/verify`, { confirm_amount: Math.round(Number(fd.get('a')) * 100) }); toast('Payment verified', 'ok'); this.load(); })));
+    $$('[data-pr]').forEach((x) => (x.onclick = () => reasonModal('Reject payment proof', 'Reason shown to the customer', 'Reject', async (r) => { await api('POST', `/api/admin/proofs/${x.dataset.pr}/reject`, { note: r }); toast('Rejected and customer notified'); this.load(); })));
+    $$('[data-ps]').forEach((x) => (x.onclick = () => safe(async () => { const r = await api('GET', `/api/admin/proofs/${x.dataset.ps}/screenshot`); modal('Screenshot', `<img src="${esc(r.screenshot)}" alt="payment screenshot" style="max-width:100%;border-radius:8px">`, 'Close', async () => {}); })));
+  },
+};
+ADMIN.bills = {
+  async render() {
+    const tb = await api('GET', `/api/admin/branches/${bId()}/tables`);
+    $('#view').innerHTML = `<div class="panel" style="margin-bottom:14px"><div class="row"><select id="bt">${tb.map((t) => `<option>${esc(t.label)}</option>`).join('')}</select><button class="btn" id="bshow">Show table bill</button><button class="btn pri" id="binv">Create / print invoice</button></div><div id="bout" style="margin-top:12px"></div></div><h2 class="sec disp">Invoices</h2><div id="il"></div>`;
+    const show = async () => { try { const b = await api('GET', `/api/admin/table-bill?branch=${bId()}&table=${encodeURIComponent($('#bt').value)}`); $('#bout').innerHTML = `<div class="tw"><table>${b.lines.map((l) => `<tr><td>${l.qty}× ${esc(l.name)}</td><td style="text-align:right">${esc(money(l.total, b.branch.currency))}</td></tr>`).join('')}<tr><td class="mut">Tax</td><td style="text-align:right">${esc(money(b.tax, b.branch.currency))}</td></tr><tr><td><b>Total</b></td><td style="text-align:right"><b>${esc(money(b.total, b.branch.currency))}</b></td></tr><tr><td class="mut">Paid / Due</td><td style="text-align:right">${esc(money(b.paid, b.branch.currency))} / ${esc(money(b.due, b.branch.currency))}</td></tr></table></div><div class="mut">${esc(b.total_words)} · ${esc(b.order_nos.join(', '))} · ${spill(b.payment_status)}</div>`; } catch (e) { $('#bout').innerHTML = `<div class="state">${esc(e.message)}</div>`; } };
+    $('#bshow').onclick = show;
+    $('#binv').onclick = () => safe(async () => { const i = await api('POST', '/api/admin/invoices', { branch_id: bId(), table: $('#bt').value }); toast('Invoice ' + i.number + ' created'); this.invoiceList(); printInvoice(i.id); });
+    await this.invoiceList();
+  },
+  async invoiceList() {
+    const rows = await api('GET', `/api/admin/invoices?branch=${bId()}`);
+    $('#il').innerHTML = rows.length ? `<div class="tw"><table><tr><th>Invoice</th><th>Table</th><th>Total</th><th>Created</th><th></th></tr>${rows.map((i) => `<tr><td>${esc(i.number)}</td><td>${esc(i.table_no || '')}</td><td>${esc(money(i.total, i.currency))}</td><td>${esc(dtfmt(i.created_at))}</td><td><button class="btn sm" data-pi="${i.id}">View / print</button></td></tr>`).join('')}</table></div>` : empty('No invoices yet. They are drafted automatically when food is served.');
+    $$('[data-pi]').forEach((x) => (x.onclick = () => printInvoice(x.dataset.pi)));
+  },
+};
+async function printInvoice(id) {
+  safe(async () => {
+    const v = await api('GET', `/api/admin/invoices/${id}`), m = (n) => money(n, v.currency);
+    const html = `<!doctype html><meta charset="utf-8"><title>${esc(v.number)}</title><style>body{font-family:system-ui,Arial;max-width:520px;margin:20px auto;color:#111}table{width:100%;border-collapse:collapse}td,th{padding:5px 0;border-bottom:1px solid #ddd;text-align:left}td:last-child,th:last-child{text-align:right}</style>
+    <h2 style="margin:0">${esc(v.branch.name)}</h2><div>${esc(v.branch.address || '')} ${esc(v.branch.phone || '')}</div><p><b>Invoice ${esc(v.number)}</b><br>${esc(dtfmt(v.created_at, v.branch.timezone))}${v.table ? ' · Table ' + esc(v.table) : ''}<br>${esc(v.payment_status.toUpperCase())}</p>
+    <table><tr><th>Item</th><th>Qty</th><th>Amount</th></tr>${v.lines.map((l) => `<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${m(l.total)}</td></tr>`).join('')}<tr><td colspan="2">Subtotal</td><td>${m(v.subtotal)}</td></tr><tr><td colspan="2">Tax</td><td>${m(v.tax)}</td></tr><tr><td colspan="2"><b>Grand total</b></td><td><b>${m(v.total)}</b></td></tr></table><p><i>${esc(v.total_words)}</i></p><p>Thank you!</p><script>window.onload=()=>window.print()<\/script>`;
+    const w = window.open('', '_blank'); if (!w) { toast('Allow pop-ups to print', 'warn'); return; } w.document.write(html); w.document.close();
+  });
+}
+ADMIN.reports = {
+  async render() {
+    const today = new Date().toISOString().slice(0, 10);
+    $('#view').innerHTML = `<div class="row" style="margin-bottom:12px"><label class="mut">From</label><input type="date" id="rf1" value="${today}"><label class="mut">To</label><input type="date" id="rf2" value="${today}"><button class="btn pri" id="rgo2">Show</button><button class="btn" id="rcsv">Download CSV</button></div><div id="rout"></div>`;
+    $('#rgo2').onclick = () => this.load(); $('#rcsv').onclick = () => this.csv();
+    await this.load();
+  },
+  async fetch() { return api('GET', `/api/admin/reports?branch=${bId()}&from=${$('#rf1').value}&to=${$('#rf2').value}`); },
+  async load() {
+    safe(async () => {
+      const r = await this.fetch(), cur = r.branch.currency, grp = (o) => Object.entries(o).map(([k, v]) => `<tr><td>${esc(k)}</td><td>${v.orders}</td><td style="text-align:right">${esc(money(v.revenue, cur))}</td></tr>`).join('') || '<tr><td colspan="3" class="mut">—</td></tr>';
+      this.last = r;
+      $('#rout').innerHTML = `<div class="tiles"><div class="tile"><div class="v">${r.total_orders}</div><div class="l">Orders</div></div><div class="tile"><div class="v">${esc(money(r.revenue, cur))}</div><div class="l">Revenue (verified paid)</div></div><div class="tile"><div class="v">${r.paid_orders}</div><div class="l">Paid orders</div></div><div class="tile"><div class="v">${esc(money(r.pending_amount, cur))}</div><div class="l">Pending (${r.pending_orders})</div></div></div>
+      <div class="mut" style="margin:6px 0 12px">${esc(r.note)}</div>
+      <div class="two"><div class="panel"><h3 class="disp" style="font-size:1.3rem">Sales by table</h3><table><tr><th>Table</th><th>Orders</th><th style="text-align:right">Revenue</th></tr>${grp(r.by_table)}</table></div>
+      <div class="panel"><h3 class="disp" style="font-size:1.3rem">Sales by channel</h3><table><tr><th>Channel</th><th>Orders</th><th style="text-align:right">Revenue</th></tr>${grp(r.by_channel)}</table><h3 class="disp" style="font-size:1.3rem;margin-top:10px">By payment method</h3><table>${grp(r.by_method)}</table></div></div>
+      <h2 class="sec disp">Order history</h2><div class="tw"><table><tr><th>Order</th><th>Customer</th><th>Table</th><th>Status</th><th>Payment</th><th>Total</th></tr>${r.orders.map((o) => `<tr class="click" data-act="open" data-id="${o.id}"><td>${esc(o.order_no)}<br><small class="mut">${esc(dtfmt(o.created_at))}</small></td><td>${esc(o.customer)}<br><small class="mut">${esc(o.phone)}</small></td><td>${esc(o.table || '')}</td><td>${spill(o.status)}</td><td>${esc(o.payment_method)} · ${esc(o.payment_status)}</td><td>${esc(money(o.total, cur))}</td></tr>`).join('')}</table></div>`;
+    });
+  },
+  async csv() {
+    safe(async () => {
+      const r = this.last || await this.fetch(); const q = (x) => '"' + String(x == null ? '' : x).replace(/"/g, '""') + '"';
+      const csv = ['order_no,created_at,customer,phone,table,type,source,status,payment_method,payment_status,total_minor_units'].concat(r.orders.map((o) => [o.order_no, o.created_at, o.customer, o.phone, o.table, o.type, o.source, o.status, o.payment_method, o.payment_status, o.total].map(q).join(','))).join('\n');
+      const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `novafire-orders-${r.from}_${r.to}.csv`; a.click();
+    });
+  },
+};
+ADMIN.qr = {
+  async render() {
+    const rows = await api('GET', `/api/admin/branches/${bId()}/tables/qr`);
+    $('#view').innerHTML = `<div class="row" style="margin-bottom:10px"><div class="mut grow">Print these and stick one on each table. Customers scan it to order. Dine-in orders are only accepted from these codes.</div><button class="btn pri" id="qp">Print all</button></div><div class="cols" id="qg">${rows.map((t) => `<div class="card" style="align-items:center;text-align:center"><div style="width:180px;background:#fff;padding:6px;border-radius:8px">${t.svg}</div><b style="font-size:1.4rem">Table ${esc(t.label)}</b><small class="mut" style="word-break:break-all">${esc(t.url)}</small></div>`).join('')}</div>`;
+    $('#qp').onclick = () => { const w = window.open('', '_blank'); if (!w) return toast('Allow pop-ups to print', 'warn'); w.document.write(`<!doctype html><meta charset="utf-8"><title>Table QR codes</title><style>body{font-family:system-ui;display:grid;grid-template-columns:repeat(2,1fr);gap:24px;padding:20px}div{text-align:center;border:2px dashed #999;padding:16px;page-break-inside:avoid}svg{width:240px;height:240px}h2{margin:6px 0}</style>${rows.map((t) => `<div>${t.svg}<h2>Table ${esc(t.label)}</h2><p>Scan to order &amp; pay</p></div>`).join('')}<script>window.onload=()=>window.print()<\/script>`); w.document.close(); };
   },
 };
 ADMIN.payments = {

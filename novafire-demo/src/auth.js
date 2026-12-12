@@ -15,7 +15,7 @@ export function verifyPassword(pw, stored) {
 }
 const DUMMY = hashPassword('not-a-real-password');
 
-export const ROLES = ['admin', 'kitchen', 'dispatch', 'rider'];
+export const ROLES = ['admin', 'kitchen', 'dispatch', 'rider', 'waiter'];
 export const publicStaff = (s) => ({
   id: s.id, name: s.name, email: s.email, phone: s.phone, roles: j(s.roles, []),
   branch_id: s.branch_id, rider_status: s.rider_status,

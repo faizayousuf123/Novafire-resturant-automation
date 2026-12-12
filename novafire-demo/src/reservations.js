@@ -17,9 +17,10 @@ export function ensureDefaultTables(db) {
   for (const b of all(db, 'SELECT id FROM branches')) {
     if (get(db, 'SELECT id FROM dining_tables WHERE branch_id=? LIMIT 1', b.id)) continue;
     for (const [label, seats, area] of [['T1', 2, 'indoor'], ['T2', 2, 'indoor'], ['T3', 4, 'indoor'], ['T4', 4, 'indoor'], ['T5', 6, 'indoor'], ['P1', 8, 'private'], ['O1', 4, 'outdoor']]) {
-      run(db, 'INSERT INTO dining_tables(branch_id,label,seats,area) VALUES(?,?,?,?)', b.id, label, seats, area);
+      run(db, 'INSERT INTO dining_tables(branch_id,label,seats,area,qr_token) VALUES(?,?,?,?,?)', b.id, label, seats, area, rid(9));
     }
   }
+  for (const t of all(db, 'SELECT id FROM dining_tables WHERE qr_token IS NULL')) run(db, 'UPDATE dining_tables SET qr_token=? WHERE id=?', rid(9), t.id);
 }
 
 function fitsOpen(db, b, start, dur) {
@@ -167,7 +168,7 @@ export function saveTable(ctx, staff, branchId, id, x) {
   if (!AREAS.includes(area)) throw new HttpError(400, `Area must be one of: ${AREAS.join(', ')}.`);
   try {
     if (id == null) {
-      const r = run(ctx.db, 'INSERT INTO dining_tables(branch_id,label,seats,area) VALUES(?,?,?,?)', branchId, label, seats, area);
+      const r = run(ctx.db, 'INSERT INTO dining_tables(branch_id,label,seats,area,qr_token) VALUES(?,?,?,?,?)', branchId, label, seats, area, rid(9));
       audit(ctx, staffActor(staff), 'table.create', 'table', Number(r.lastInsertRowid), `${label} (${seats})`);
       return get(ctx.db, 'SELECT * FROM dining_tables WHERE id=?', Number(r.lastInsertRowid));
     }

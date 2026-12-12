@@ -13,7 +13,7 @@ h1{font-family:'Big Shoulders Display','Arial Narrow',Impact,sans-serif;font-siz
 table{width:100%;border-collapse:collapse;font-size:.92rem}td{padding:5px 0}td:last-child{text-align:right}tr.t td{border-top:1px solid #ddd;padding-top:8px;font-weight:700}
 .tl{list-style:none;padding:0;margin:0;font-size:.85rem}.tl li{padding:4px 0;display:flex;justify-content:space-between;gap:10px}
 button,a.b{font:inherit;font-weight:700;padding:11px 16px;border-radius:12px;border:2px solid var(--ink);background:#fff;cursor:pointer;text-decoration:none;color:var(--ink);display:inline-block;margin-top:10px}
-a.pri{background:var(--lime)}.row{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:.8rem;opacity:.65}
+a.pri{background:var(--lime)}.ty{font-weight:700;color:#0a6b2e;margin:0 0 4px}.kv{display:grid;grid-template-columns:auto 1fr;gap:4px 12px;font-size:.9rem;margin:8px 0}.kv span:nth-child(odd){opacity:.6}.kv b{word-break:break-all}input,select{font:inherit;width:100%;padding:10px;border:2px solid var(--ink);border-radius:10px;margin-top:6px;background:#fff}.ok{background:#e4ffd1;border-radius:10px;padding:10px;margin-top:10px}.row{display:flex;gap:8px;flex-wrap:wrap}.small{font-size:.8rem;opacity:.65}
 </style></head><body><div class="w" id="app">Loading…</div>
 <script>
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -37,19 +37,37 @@ function render(){
   if(o.is_late&&!final)extra+=`<div class="late">This order is running later than estimated. The restaurant is aware.</div>`;
   if(o.rider_name&&o.status==='dispatched')extra+=`<p>Your rider: <b>${esc(o.rider_name)}</b></p>`;
   if(final)extra+=`<div class="bad">${esc(o.reject_reason||o.cancel_reason||'')}</div>`;
+  const NEW=new URLSearchParams(location.search).get('new');
+  let pay='';
+  const bk=o.bank;
+  if(o.payment_status==='paid')pay=`<div class="card"><div class="ok">✅ Payment received. Thank you!</div></div>`;
+  else if(bk&&bk.details){const d=bk.details;
+    pay=`<div class="card"><b>Pay your bill</b><p class="small">${o.order_type==='dine_in'?'You can pay after your meal. ':''}Send ${money(o.total)} by bank transfer, Easypaisa or JazzCash, then enter the transaction ID below. We confirm it manually. This is a demo: use the placeholder numbers only.</p>
+    <div class="kv"><span>Account title</span><b>${esc(d.account_title)}</b><span>Bank</span><b>${esc(d.bank)}</b><span>Account no.</span><b>${esc(d.account_no)}</b><span>IBAN</span><b>${esc(d.iban)}</b><span>Easypaisa</span><b>${esc(d.easypaisa)}</b><span>JazzCash</span><b>${esc(d.jazzcash)}</b></div>
+    <p class="small">Reference: ${esc(o.order_no)}</p>
+    ${bk.proof_status==='submitted'?`<div class="ok">⏳ We received your payment details and will confirm them shortly.</div>`:''}
+    ${bk.review_note&&bk.proof_status==='rejected'?`<div class="bad">We could not confirm your payment: ${esc(bk.review_note)}. Please check and send the details again.</div>`:''}
+    ${bk.can_submit?`<form id="pf"><label class="small">Paid with<select name="via"><option value="bank">Bank transfer</option><option value="easypaisa">Easypaisa</option><option value="jazzcash">JazzCash</option><option value="other">Other</option></select></label>
+    <label class="small">Transaction ID / reference<input name="txn" required minlength="4" maxlength="60"></label><label class="small">Your name on the payment (optional)<input name="payer" maxlength="80"></label>
+    <label class="small">Screenshot (optional, max 500 KB)<input name="shot" type="file" accept="image/png,image/jpeg,image/webp"></label><button class="pri" style="background:var(--lime)">I have paid</button></form>`:''}</div>`;}
+  const bill=o.invoice_token?`<div class="card"><b>Your bill is ready</b><p class="small">Thank you for dining with us.</p><a class="b pri" href="/invoice/${esc(o.invoice_token)}">View / print bill</a></div>`:'';
   const canCancel=['pending_review','scheduled','awaiting_payment','confirmed'].includes(o.status);
   const cancel=canCancel?(confirming?`<div class="row"><button id="yes">Yes, cancel my order</button><button id="no">Keep it</button></div>`:`<button id="ask">Cancel order</button>`):'';
-  document.getElementById('app').innerHTML=`<div class="card"><div class="on">ORDER ${esc(o.order_no)} · ${esc(o.branch.name)}</div><h1>${esc(HEAD[o.status]||o.status)}</h1>${steps}${extra}${err?`<div class="bad">${esc(err)}</div>`:''}${cancel}</div>
+  document.getElementById('app').innerHTML=`<div class="card"><div class="on">ORDER ${esc(o.order_no)} · ${esc(o.branch.name)}</div>${NEW?'<p class="ty">✓ Thank you for your order!</p>':''}<h1>${esc(HEAD[o.status]||o.status)}</h1>${steps}${extra}${err?`<div class="bad">${esc(err)}</div>`:''}${cancel}</div>
   <div class="card"><b>Your order</b><table>${o.items.map(i=>`<tr><td>${i.qty} × ${esc(i.name)}</td><td>${money(i.line_total)}</td></tr>`).join('')}
   <tr><td class="small">Subtotal</td><td class="small">${money(o.subtotal)}</td></tr>${o.delivery_fee?`<tr><td class="small">Delivery</td><td class="small">${money(o.delivery_fee)}</td></tr>`:''}${o.tax?`<tr><td class="small">Tax</td><td class="small">${money(o.tax)}</td></tr>`:''}
   <tr class="t"><td>Total · ${esc(o.payment_method==='cod'?'pay on '+(o.order_type==='delivery'?'delivery':'the day'):o.payment_status)}</td><td>${money(o.total)}</td></tr></table></div>
+  ${pay}${bill}
   <div class="card"><b>Timeline</b><ul class="tl">${o.timeline.map(t=>`<li><span>${esc((HEAD[t.to_status]||t.to_status).replace(/ [🔥🛵]/u,''))}</span><span class="small">${esc(when(t.at))}</span></li>`).join('')}</ul></div>
   <p class="small">Messages about this order are sent to your WhatsApp. <a href="/phone">Open the WhatsApp demo phone</a></p>`;
+  const pf=document.getElementById('pf');if(pf)pf.onsubmit=async e=>{e.preventDefault();const f=pf.elements,btn=pf.querySelector('button');btn.disabled=true;err='';
+    try{let shot=null;const file=f.shot.files[0];if(file){if(file.size>500000)throw new Error('Screenshot is too large (max 500 KB).');shot=await new Promise((res,rej)=>{const r=new FileReader();r.onload=()=>res(r.result);r.onerror=rej;r.readAsDataURL(file)})}
+    await api('POST',`/api/track/${token}/proof`,{via:f.via.value,txn_ref:f.txn.value,payer_name:f.payer.value,screenshot:shot});v=await api('GET','/api/track/'+token)}catch(x){err=x.message}render()};
   const a=document.getElementById('ask');if(a)a.onclick=()=>{confirming=true;err='';render()};
   const n=document.getElementById('no');if(n)n.onclick=()=>{confirming=false;render()};
   const y=document.getElementById('yes');if(y)y.onclick=async()=>{try{v=await api('POST',`/api/track/${token}/cancel`,{reason:'Cancelled by customer'});err=''}catch(e){err=e.message}confirming=false;render()};
 }
-async function load(){try{v=await api('GET','/api/track/'+token);render()}catch(e){document.getElementById('app').innerHTML=`<div class="card"><h1>Order not found</h1><p>${esc(e.message)}</p></div>`}}
+async function load(){try{v=await api('GET','/api/track/'+token);const pf=document.getElementById('pf');if(pf&&[...pf.elements].some(x=>x.value&&x.tagName==='INPUT'&&x.type!=='file'&&x.value)){return}render()}catch(e){document.getElementById('app').innerHTML=`<div class="card"><h1>Order not found</h1><p>${esc(e.message)}</p></div>`}}
 try{es=new EventSource(`/api/track/${token}/stream`);es.addEventListener('order',()=>setTimeout(load,150))}catch{}
 setInterval(load,20000);load();
 </script></body></html>

@@ -11,11 +11,13 @@ import * as pay from './payments.js';
 import * as wa from './notifications.js';
 import * as assistant from './assistant.js';
 import * as rsv from './reservations.js';
+import * as fin from './finance.js';
+import { qrSvg } from './qr.js';
 
 const COOKIE = 'nf_session';
 const MIME = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript; charset=utf-8', '.css': 'text/css; charset=utf-8', '.json': 'application/json', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.png': 'image/png', '.svg': 'image/svg+xml', '.ico': 'image/x-icon', '.webp': 'image/webp', '.woff2': 'font/woff2' };
-const SETTINGS_KEYS = ['accept_orders', 'scheduled_orders_enabled', 'auto_delay_notify', 'auto_delay_minutes', 'kitchen_capacity', 'load_extra_minutes', 'late_grace_minutes', 'prep_base', 'payment_methods', 'delivery_mode', 'review_over'];
-const ALL_METHODS = ['cod', 'card', 'jazzcash', 'easypaisa'];
+const SETTINGS_KEYS = ['bank_details', 'accept_orders', 'scheduled_orders_enabled', 'auto_delay_notify', 'auto_delay_minutes', 'kitchen_capacity', 'load_extra_minutes', 'late_grace_minutes', 'prep_base', 'payment_methods', 'delivery_mode', 'review_over'];
+const ALL_METHODS = ['cod', 'card', 'jazzcash', 'easypaisa', 'bank_transfer'];
 const HHMM = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const routes = [];
@@ -157,22 +159,29 @@ R.get('/api/demo-accounts', {}, (c) => {
 });
 
 // ================= staff: orders =================
-const ST = { auth: ['admin', 'kitchen', 'dispatch', 'rider'] };
+const ST = { auth: ['admin', 'kitchen', 'dispatch', 'rider', 'waiter'] };
 R.get('/api/staff/stream', ST, (c) => { c.ctx.bus.subscribe(c.req, c.res, [c.staff.branch_id != null ? `staff:${c.staff.branch_id}` : 'staff:*']); return STREAM; });
 R.get('/api/staff/orders', ST, (c) => orders.listOrders(c.ctx, c.staff, { branch: c.query.branch, scope: c.query.scope || 'active', status: c.query.status, q: c.query.q }));
 R.get('/api/staff/orders/:id', ST, (c) => {
   const o = orders.getOrder(c.ctx, int(c.params.id, 'id'));
   if (!o) throw new HttpError(404, 'Order not found.');
   auth.needBranch(c.staff, o.branch_id);
-  if (!c.staff.roles.some((r) => ['admin', 'kitchen', 'dispatch'].includes(r)) && o.rider_id !== c.staff.id) throw new HttpError(403, 'This order is not assigned to you.');
-  return orders.orderView(c.ctx, o, { staff: true });
+  const prof = orders.profileOf(c.staff);
+  if (prof === 'rider' && o.rider_id !== c.staff.id) throw new HttpError(403, 'This order is not assigned to you.');
+  if (prof === 'waiter' && o.order_type !== 'dine_in') throw new HttpError(403, 'Waiters only see dine-in orders.');
+  return orders.orderViewFor(c.ctx, o, c.staff);
 });
 R.post('/api/staff/orders/:id/transition', ST, (c) => {
   const o = orders.transition(c.ctx, int(c.params.id, 'id'), String(c.body.to || ''), orders.staffActor(c.staff), { note: c.body.note, reason: c.body.reason });
-  return orders.orderView(c.ctx, o, { staff: true });
+  if (o.status === 'served') { try { fin.draftTableInvoice(c.ctx, o.id); } catch (e) { console.error('[invoice draft]', e.message); } }
+  return orders.orderViewFor(c.ctx, o, c.staff);
 });
-R.post('/api/staff/orders/:id/assign', { auth: ['admin', 'dispatch'] }, (c) => orders.orderView(c.ctx, orders.assignRider(c.ctx, int(c.params.id, 'id'), c.body.rider_id, orders.staffActor(c.staff)), { staff: true }));
-R.post('/api/staff/orders/:id/delay', { auth: ['admin', 'kitchen', 'dispatch'] }, (c) => orders.orderView(c.ctx, orders.notifyDelay(c.ctx, int(c.params.id, 'id'), orders.staffActor(c.staff), c.body.minutes), { staff: true }));
+R.post('/api/staff/orders/:id/finish-meal', { auth: ['admin', 'waiter'] }, (c) => fin.finishMeal(c.ctx, c.staff, int(c.params.id, 'id')));
+R.get('/api/invoice/:token', {}, (c) => fin.publicInvoice(c.ctx, c.params.token));
+R.post('/api/staff/orders/:id/accept', { auth: ['admin', 'kitchen'] }, (c) => orders.orderViewFor(c.ctx, orders.acceptOrder(c.ctx, int(c.params.id, 'id'), orders.staffActor(c.staff), c.body.prep_minutes), c.staff));
+R.post('/api/staff/orders/:id/ack', { auth: ['admin', 'kitchen'] }, (c) => orders.orderViewFor(c.ctx, orders.ackOrder(c.ctx, int(c.params.id, 'id'), orders.staffActor(c.staff)), c.staff));
+R.post('/api/staff/orders/:id/assign', { auth: ['admin', 'dispatch'] }, (c) => orders.orderViewFor(c.ctx, orders.assignRider(c.ctx, int(c.params.id, 'id'), c.body.rider_id, orders.staffActor(c.staff)), c.staff));
+R.post('/api/staff/orders/:id/delay', { auth: ['admin', 'kitchen', 'dispatch'] }, (c) => orders.orderViewFor(c.ctx, orders.notifyDelay(c.ctx, int(c.params.id, 'id'), orders.staffActor(c.staff), c.body.minutes), c.staff));
 R.get('/api/staff/riders', { auth: ['admin', 'dispatch'] }, (c) => {
   const bid = c.staff.branch_id != null ? c.staff.branch_id : c.query.branch ? branchOrFail(c.ctx, c.query.branch).id : null;
   return all(c.ctx.db, 'SELECT id, name, phone, branch_id, rider_status, roles FROM staff WHERE active=1', ).filter((s) => j(s.roles, []).includes('rider') && (!bid || s.branch_id == null || s.branch_id === bid))
@@ -308,8 +317,10 @@ R.del('/api/admin/zones/:id', ADM, (c) => {
 R.get('/api/admin/menu', { auth: ['admin', 'kitchen'] }, (c) => {
   const b = branchOrFail(c.ctx, c.staff.branch_id != null ? c.staff.branch_id : c.query.branch);
   auth.needBranch(c.staff, b.id);
-  return { branch: { id: b.id, code: b.code, currency: b.currency }, items: all(c.ctx.db, `SELECT mi.id, mi.slug, mi.name, cat.name AS category, mi.image, bm.available, bm.stock, bm.low_stock_at, COALESCE(bm.price, mi.base_price) AS price, mi.base_price, bm.price AS override_price
-    FROM menu_items mi JOIN menu_categories cat ON cat.id=mi.category_id JOIN branch_menu bm ON bm.item_id=mi.id AND bm.branch_id=? ORDER BY cat.sort, mi.sort`, b.id) };
+  const hidePrices = !c.staff.roles.includes('admin');
+  const strip = (rows) => (hidePrices ? rows.map(({ price, base_price, ...rest }) => rest) : rows);
+  return { branch: { id: b.id, code: b.code, ...(hidePrices ? {} : { currency: b.currency }) }, items: strip(all(c.ctx.db, `SELECT mi.id, mi.slug, mi.name, cat.name AS category, mi.image, bm.available, bm.stock, bm.low_stock_at, COALESCE(bm.price, mi.base_price) AS price, mi.base_price, bm.price AS override_price
+    FROM menu_items mi JOIN menu_categories cat ON cat.id=mi.category_id JOIN branch_menu bm ON bm.item_id=mi.id AND bm.branch_id=? ORDER BY cat.sort, mi.sort`, b.id)) };
 });
 R.patch('/api/admin/menu/:branch/:item', { auth: ['admin', 'kitchen'] }, (c) => {
   const b = branchOrFail(c.ctx, c.params.branch); auth.needBranch(c.staff, b.id);
@@ -404,6 +415,36 @@ R.get('/api/admin/payments', ADM, (c) => all(c.ctx.db, `SELECT p.ref, p.method, 
 R.get('/api/admin/audit', ADM, (c) => all(c.ctx.db, 'SELECT * FROM audit_log ORDER BY id DESC LIMIT 200'));
 
 // ================= dispatcher =================
+
+// ================= table QR (dine-in) =================
+R.get('/api/qr/:token', {}, (c) => {
+  const t = get(c.ctx.db, 'SELECT t.label, t.branch_id FROM dining_tables t WHERE t.qr_token=? AND t.active=1', c.params.token);
+  if (!t) throw new HttpError(404, 'This QR code is not valid any more. Please ask a team member.');
+  const b = get(c.ctx.db, 'SELECT code, name FROM branches WHERE id=? AND active=1', t.branch_id);
+  if (!b) throw new HttpError(404, 'This restaurant branch is not available.');
+  return { table: t.label, branch_code: b.code, branch_name: b.name };
+});
+R.get('/api/admin/branches/:id/tables/qr', ADM, (c) => {
+  const b = branchOrFail(c.ctx, c.params.id); auth.needBranch(c.staff, b.id);
+  const base = c.ctx.publicUrl || `http://${c.req.headers.host || 'localhost'}`;
+  return rsv.tablesFor(c.ctx.db, b.id).filter((t) => t.qr_token).map((t) => { const url = `${base}/t/${t.qr_token}`; return { id: t.id, label: t.label, seats: t.seats, area: t.area, url, svg: qrSvg(url, { scale: 6, margin: 2 }) }; });
+});
+
+// ================= bank transfer proof (customer) =================
+R.post('/api/track/:token/proof', {}, (c) => { limit(c.ctx, c.ip); return fin.submitProof(c.ctx, c.params.token, c.body); });
+
+// ================= money: admin only =================
+R.get('/api/admin/proofs', ADM, (c) => fin.listProofs(c.ctx, c.staff, c.query));
+R.get('/api/admin/proofs/:id/screenshot', ADM, (c) => ({ screenshot: fin.proofShot(c.ctx, c.staff, int(c.params.id, 'id')) }));
+R.post('/api/admin/proofs/:id/verify', ADM, (c) => { const o = fin.verifyProof(c.ctx, c.staff, int(c.params.id, 'id'), c.body); return { ok: true, order_status: o.status, payment_status: o.payment_status }; });
+R.post('/api/admin/proofs/:id/reject', ADM, (c) => fin.rejectProof(c.ctx, c.staff, int(c.params.id, 'id'), c.body.note));
+R.post('/api/admin/orders/:id/record-payment', ADM, (c) => { const o = fin.recordPayment(c.ctx, c.staff, int(c.params.id, 'id'), c.body); return { ok: true, payment_status: o.payment_status }; });
+R.get('/api/admin/table-bill', ADM, (c) => fin.tableBill(c.ctx, c.staff, Number(c.query.branch) || c.staff.branch_id, c.query.table, { day: c.query.day }));
+R.post('/api/admin/invoices', ADM, (c) => { c.status = 201; return fin.createInvoice(c.ctx, c.staff, c.body); });
+R.get('/api/admin/invoices', ADM, (c) => fin.listInvoices(c.ctx, c.staff, c.query.branch));
+R.get('/api/admin/invoices/:id', ADM, (c) => fin.invoiceView(c.ctx, c.staff, int(c.params.id, 'id')));
+R.get('/api/admin/reports', ADM, (c) => fin.report(c.ctx, c.staff, c.query));
+
 export async function handle(ctx, req, res) {
   const url = new URL(req.url, 'http://x');
   const pathname = decodeURIComponent(url.pathname);
@@ -462,7 +503,7 @@ function readBody(req) {
 const PAGES = { '/': 'index.html', '/staff': 'staff/index.html', '/staff/': 'staff/index.html', '/phone': 'phone.html' };
 function serveStatic(ctx, pathname, req, res, headers) {
   if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, headers); return res.end(); }
-  let rel = PAGES[pathname] || (/^\/pay\/[\w-]+$/.test(pathname) ? 'pay.html' : /^\/track\/[\w-]+$/.test(pathname) ? 'track.html' : pathname.slice(1));
+  let rel = PAGES[pathname] || (/^\/pay\/[\w-]+$/.test(pathname) ? 'pay.html' : /^\/track\/[\w-]+$/.test(pathname) ? 'track.html' : /^\/t\/[\w-]+$/.test(pathname) ? 'index.html' : /^\/invoice\/[\w-]+$/.test(pathname) ? 'invoice.html' : pathname.slice(1));
   const file = path.resolve(ctx.cfg.publicDir, rel);
   if (!file.startsWith(ctx.cfg.publicDir + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...headers }); return res.end('Not found'); }
   const ext = path.extname(file).toLowerCase();

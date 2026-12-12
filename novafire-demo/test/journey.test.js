@@ -39,7 +39,7 @@ test('pickup and dine-in orders follow their own endings', async () => {
   try {
     const chef = await t.login('chef@novafire.demo');
     const p = await t.api('POST', '/api/orders', order({ order_type: 'pickup', items: [{ item: 'heart-pepperoni', qty: 1 }] }));
-    const d = await t.api('POST', '/api/orders', order({ order_type: 'dine_in', table_no: '12', items: [{ item: 'supreme-veggie', qty: 1 }] }));
+    const d = await t.api('POST', '/api/orders', order({ order_type: 'dine_in', qr_token: t.q1("SELECT qr_token q FROM dining_tables WHERE branch_id=1 AND label='T1'").q, items: [{ item: 'supreme-veggie', qty: 1 }] }));
     const pid = t.q1('SELECT id FROM orders WHERE order_no=?', p.body.order_no).id, did = t.q1('SELECT id FROM orders WHERE order_no=?', d.body.order_no).id;
     for (const id of [pid, did]) for (const to of ['preparing', 'ready']) assert.equal((await t.api('POST', `/api/staff/orders/${id}/transition`, { to }, chef)).status, 200);
     assert.equal((await t.api('POST', `/api/staff/orders/${pid}/transition`, { to: 'served' }, chef)).status, 409);

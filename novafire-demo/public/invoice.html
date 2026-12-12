@@ -1,0 +1,33 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Invoice</title>
+<style>
+:root{--ink:#111;--mut:#666}*{box-sizing:border-box}body{margin:0;background:#eee;color:var(--ink);font-family:system-ui,Segoe UI,Arial,sans-serif;padding:16px}
+.inv{max-width:560px;margin:0 auto;background:#fff;border:1px solid #ccc;border-radius:12px;padding:24px}
+h1{margin:0;font-size:1.5rem;letter-spacing:.04em}.mut{color:var(--mut);font-size:.85rem}.row{display:flex;justify-content:space-between;gap:12px}
+table{width:100%;border-collapse:collapse;margin:14px 0;font-size:.95rem}th,td{padding:6px 0;border-bottom:1px solid #e5e5e5;text-align:left}th:not(:first-child),td:not(:first-child){text-align:right}
+.t td{border-bottom:0;font-weight:700}.w{margin:8px 0;font-style:italic}.st{display:inline-block;padding:3px 10px;border-radius:99px;font-size:.8rem;font-weight:700;border:1px solid}
+.paid{background:#e4ffd1;border-color:#0a6b2e;color:#0a6b2e}.unpaid{background:#fff0d6;border-color:#a56200;color:#a56200}
+button{font:inherit;font-weight:700;padding:10px 16px;border:2px solid #111;border-radius:10px;background:#c9ff3b;cursor:pointer;margin:14px auto 0;display:block}
+@media print{body{background:#fff;padding:0}.inv{border:0}button{display:none}}
+</style></head><body><div class="inv" id="app">Loading…</div>
+<script>
+const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const token=location.pathname.split('/').filter(Boolean).pop();
+(async()=>{
+  const r=await fetch('/api/invoice/'+token);const v=await r.json().catch(()=>({}));
+  if(!r.ok){document.getElementById('app').innerHTML='<h1>Invoice not available</h1><p class="mut">'+esc(v.error||'')+'</p>';return}
+  const m=n=>{try{return new Intl.NumberFormat('en',{style:'currency',currency:v.currency}).format(n/100)}catch{return v.currency+' '+(n/100).toFixed(2)}};
+  const d=new Date(v.created_at).toLocaleString('en-GB',{timeZone:v.branch.timezone,dateStyle:'medium',timeStyle:'short'});
+  document.title='Invoice '+v.number;
+  document.getElementById('app').innerHTML=`<h1>${esc(v.branch.name)}</h1><div class="mut">${esc(v.branch.address||'')}${v.branch.phone?' · '+esc(v.branch.phone):''}</div>
+  <div class="row" style="margin-top:14px"><div><b>Invoice ${esc(v.number)}</b><div class="mut">${esc(d)}</div></div><div style="text-align:right">${v.table?'<b>Table '+esc(v.table)+'</b><br>':''}<span class="st ${v.payment_status==='paid'?'paid':'unpaid'}">${esc(v.payment_status.toUpperCase())}</span></div></div>
+  ${v.customer?`<div class="mut" style="margin-top:8px">Customer: ${esc(v.customer.name)} · ${esc(v.customer.phone)}</div>`:''}
+  <table><tr><th>Item</th><th>Qty</th><th>Price</th><th>Amount</th></tr>${v.lines.map(l=>`<tr><td>${esc(l.name)}</td><td>${l.qty}</td><td>${m(l.unit_price)}</td><td>${m(l.total)}</td></tr>`).join('')}
+  <tr><td colspan="3" class="mut">Subtotal</td><td>${m(v.subtotal)}</td></tr>${v.delivery_fee?`<tr><td colspan="3" class="mut">Delivery</td><td>${m(v.delivery_fee)}</td></tr>`:''}
+  <tr><td colspan="3" class="mut">Tax${v.tax_percent?' ('+v.tax_percent+'%)':''}</td><td>${m(v.tax)}</td></tr>${v.discount?`<tr><td colspan="3" class="mut">Discount</td><td>-${m(v.discount)}</td></tr>`:''}
+  <tr class="t"><td colspan="3">Grand total</td><td>${m(v.total)}</td></tr></table>
+  <div class="w">${esc(v.total_words)}</div><div class="mut">Orders: ${esc(v.order_nos.join(', '))}${v.due>0?' · Amount due: '+m(v.due):''}</div>
+  <p class="mut" style="margin-top:16px">Thank you for dining with us!</p><button onclick="window.print()">Print / Save as PDF</button>`;
+})();
+</script></body></html>

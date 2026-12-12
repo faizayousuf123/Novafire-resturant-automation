@@ -618,11 +618,11 @@ function canPlace(){
   if(mode()==='Home delivery'&&!$('#faddr').value.trim())return{why:'Add your delivery address so we can find you.'};
   if(mode()==='Home delivery'&&BR.delivery_mode==='area'&&!$('#farea').value)return{why:'Choose your delivery area.'};
   if(mode()==='Home delivery'&&BR.delivery_mode==='radius'&&!LOC)return{why:'Share your location so we can check delivery coverage.'};
-  if(mode()==='Dine-in'&&!$('#ftable').value.trim())return{why:'Enter your table number.'};
+  if(mode()==='Dine-in'&&!QRINFO)return{why:'Dine-in orders are placed by scanning the QR code on your table.'};
   if(!$('#fname').value.trim()||!$('#fphone').value.trim())return{why:'Enter your name and phone number.'};
   return{why:''};
 }
-const PAYN={cod:'Cash on delivery / at the branch',card:'Card (sandbox)',jazzcash:'JazzCash (sandbox)',easypaisa:'Easypaisa (sandbox)'};
+const PAYN={bank_transfer:'Bank transfer / Easypaisa / JazzCash (send money)',cod:'Cash (pay on delivery / at the table)',card:'Card (sandbox)',jazzcash:'JazzCash (sandbox)',easypaisa:'Easypaisa (sandbox)'};
 let uiFor=null;
 function reserve(){
   return '<section class="sec" id="reserve" hidden style="scroll-margin-top:90px"><div class="rsv"><h2>Reserve a table</h2><p class="sub">Request a table and we will confirm it on WhatsApp. Bookings last about 90 minutes.</p>'+
@@ -641,6 +641,8 @@ function liveUi(){
     $('#fslot').innerHTML='<option value="">'+(BR.status.open?'As soon as possible':'Choose a time…')+'</option>'+MENU.slots.map(s=>'<option value="'+s.iso+'">'+s.label+'</option>').join('');
     LOC=null;$('#locsay').textContent='';
   }
+  const want=BR.payment_methods.filter(m=>mode()!=='Dine-in'||['cod','bank_transfer'].includes(m)),pk=BR.code+want.join();
+  if(window._pk!==pk){window._pk=pk;const cur=$('#fpay').value;$('#fpay').innerHTML=want.map(m=>'<option value="'+m+'">'+(PAYN[m]||m)+'</option>').join('');if(want.includes(cur))$('#fpay').value=cur}
   const del=mode()==='Home delivery';
   $('#areawrap').hidden=!(del&&BR.delivery_mode==='area');$('#locwrap').hidden=!(del&&BR.delivery_mode==='radius');
   $('#slotwrap').hidden=!(BR.scheduled_orders_enabled&&MENU.slots.length);
@@ -691,15 +693,25 @@ function rsvInit(){
     b.disabled=false;b.textContent='Request table';
   };
 }
+const QRTOK=(location.pathname.match(/^\/t\/([\w-]+)/)||[])[1];let QRINFO=null;
+function qrMode(){
+  const seg=document.querySelector('.seg');
+  if(QRINFO){
+    seg.hidden=true;document.querySelector('input[name=mode][value="Dine-in"]').checked=true;
+    const b=document.createElement('div');b.className='res ok';b.style.margin='0 0 12px';b.innerHTML='<b>Table '+esc(QRINFO.table)+'</b> · '+esc(QRINFO.branch_name)+'<br><small>Your food will be brought to this table. You can pay after your meal.</small>';
+    seg.before(b);$('#ftable').style.display='none';
+  }else document.querySelector('input[name=mode][value="Dine-in"]').closest('label').hidden=true;
+}
 async function initLive(){
   try{
     const bs=await (await fetch('/api/branches')).json();
     let code='KHI';try{code=localStorage.getItem('nf-branch')||'KHI'}catch(e){}
+    if(QRTOK){const r=await fetch('/api/qr/'+QRTOK);if(r.ok){QRINFO=await r.json();code=QRINFO.branch_code}else{const j=await r.json().catch(()=>({}));alert(j.error||'Invalid QR code')}}
     if(!bs.find(b=>b.code===code))code=bs[0].code;
     await loadBranch(code);
     const sel=$('#bsel');sel.hidden=false;sel.innerHTML=bs.map(b=>'<option value="'+b.code+'">'+b.name+' ('+b.currency+')</option>').join('');sel.value=code;
     sel.onchange=()=>{try{localStorage.setItem('nf-branch',sel.value)}catch(e){}location.reload()};
-    $('#ask').hidden=false;rsvInit();
+    $('#ask').hidden=false;rsvInit();qrMode();if(QRINFO){sel.disabled=true;setTimeout(()=>document.querySelector('[data-open]').click(),400)}
     try{const sv=JSON.parse(localStorage.getItem('nf-cust')||'{}');if(sv.n)$('#fname').value=sv.n;if(sv.p)$('#fphone').value=sv.p}catch(e){}
     refreshCards();
     renderCart();
@@ -716,7 +728,7 @@ async function placeIt(){
   const items=validKeys().map(k=>({item:LIVE[find(k).name].slug,qty:cart[k]}));
   const body={branch:BR.code,name:$('#fname').value.trim(),phone:$('#fphone').value.trim(),order_type:KIND[mode()],items,payment_method:$('#fpay').value,notes:$('#fnote').value.trim()};
   if(body.order_type==='delivery'){body.address=$('#faddr').value.trim();if(BR.delivery_mode==='area')body.area=$('#farea').value;else{body.lat=LOC.lat;body.lng=LOC.lng}}
-  if(body.order_type==='dine_in')body.table_no=$('#ftable').value.trim();
+  if(body.order_type==='dine_in')body.qr_token=QRTOK;
   if(!BR.status.open&&$('#fslot').value)body.scheduled_for=$('#fslot').value;
   else if($('#fslot').value&&BR.status.open)body.scheduled_for=$('#fslot').value;
   const sig=JSON.stringify(body);let key;try{const o=JSON.parse(sessionStorage.getItem('nf-idem')||'{}');key=o.sig===sig?o.key:null}catch(e){}
@@ -729,6 +741,7 @@ async function placeIt(){
     if(r.status===201||r.status===200){
       cart={};save();try{sessionStorage.removeItem('nf-idem')}catch(e){}
       if(j.payment){location.href=j.payment.pay_url;return}
+      if(j.track_url){location.href=j.track_url+'?new=1';return}
       renderCart();
       $('#res').innerHTML='<div class="res ok"><b>Order '+esc(j.order_no)+' '+(j.status==='confirmed'?'confirmed':j.status==='scheduled'?'scheduled':'received')+'.</b><br>'+(j.status==='pending_review'?'Our team will confirm it shortly. ':'')+'We are sending updates to your WhatsApp.<br><a href="'+esc(j.track_url)+'">Track your order</a> · <a href="/phone" target="_blank" rel="noopener">See the WhatsApp messages (demo phone)</a></div>';
     }else if(r.status===422){

@@ -14,7 +14,7 @@ export function loadConfig(env = process.env, over = {}) {
     dbPath: env.DB_PATH || path.join(root, 'data', 'novafire.db'),
     publicDir: path.join(root, 'public'),
     demo: env.DEMO_MODE !== '0',                    // shows demo logins on the staff screen
-    sessionHours: 12,
+    sessionHours: Number(env.SESSION_HOURS || 168),
     tickMs: Number(env.TICK_MS || 4000),            // background job interval
 
     waProvider: env.WA_PROVIDER || 'simulator',     // 'simulator' | 'cloud'
@@ -33,6 +33,7 @@ export function loadConfig(env = process.env, over = {}) {
     paymentMode: 'sandbox',
     gatewaySecret: env.SANDBOX_GATEWAY_SECRET || 'sandbox-only-secret',
     paymentExpiryMin: Number(env.PAYMENT_EXPIRY_MIN || 15),
+    bankExpiryMin: Number(env.BANK_EXPIRY_MIN || 180),
 
     assistant: {
       mode: env.ANTHROPIC_API_KEY ? 'llm' : 'rules',

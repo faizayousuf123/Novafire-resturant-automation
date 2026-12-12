@@ -26,15 +26,16 @@ const BASE_SETTINGS = {
   delivery_mode: 'area', kitchen_capacity: 6, load_extra_minutes: 8, late_grace_minutes: 5,
   prep_base: { delivery: 12, pickup: 10, dine_in: 8 },
   scheduled_orders_enabled: false, accept_orders: true, auto_delay_notify: false,
-  payment_methods: ['cod', 'card'],
+  payment_methods: ['cod', 'card', 'bank_transfer'],
+  bank_details: { account_title: 'NOVAFIRE DEMO (not a real account)', bank: 'Demo Bank', account_no: '0000-0000000000', iban: 'XX00DEMO0000000000000000', easypaisa: '0300-0000000', jazzcash: '0300-0000000', note: 'Demo placeholders only. Replace in Admin > Branches before real use.' },
 };
 const BRANCHES = [
   { code: 'KHI', name: 'NOVAFIRE DHA Karachi', country: 'PK', currency: 'PKR', timezone: 'Asia/Karachi', dial: '92', lang: 'en', address: 'Phase 7, DHA, Karachi', lat: 24.7985, lng: 67.0552, phone: '+92 300 0000000', wa: '923001234567', tax: 0,
-    settings: { ...BASE_SETTINGS, payment_methods: ['cod', 'card', 'jazzcash', 'easypaisa'], scheduled_orders_enabled: true },
+    settings: { ...BASE_SETTINGS, payment_methods: ['cod', 'card', 'jazzcash', 'easypaisa', 'bank_transfer'], scheduled_orders_enabled: true },
     zones: [['DHA Phase 7', 10000, 100000, 300000, 20], ['DHA Phase 6', 15000, 100000, 300000, 25], ['DHA Phase 5', 15000, 100000, 300000, 25], ['DHA Phase 8', 20000, 100000, 300000, 30], ['Clifton', 20000, 100000, 300000, 30]],
     hours: [[0, 6, '12:00', '02:00']] },
   { code: 'DXB', name: 'NOVAFIRE Dubai Marina', country: 'AE', currency: 'AED', timezone: 'Asia/Dubai', dial: '971', lang: 'en', address: 'Marina Walk, Dubai', lat: 25.0805, lng: 55.1403, phone: '+971 4 000 0000', wa: '97140000000', tax: 5,
-    settings: { ...BASE_SETTINGS, payment_methods: ['cod', 'card'] },
+    settings: { ...BASE_SETTINGS, payment_methods: ['cod', 'card', 'bank_transfer'] },
     zones: [['Dubai Marina', 800, 4000, 12000, 25], ['JLT', 800, 4000, 12000, 25], ['Business Bay', 1200, 5000, 15000, 35]],
     hours: [[0, 6, '11:00', '01:00']] },
   { code: 'LON', name: 'NOVAFIRE London Shoreditch', country: 'GB', currency: 'GBP', timezone: 'Europe/London', dial: '44', lang: 'en', address: 'Shoreditch High St, London', lat: 51.5246, lng: -0.0777, phone: '+44 20 0000 0000', wa: '442000000000', tax: 20,
@@ -42,7 +43,7 @@ const BRANCHES = [
     zones: [['Within 2 km', 250, 1500, 4000, 25, 2], ['Within 5 km', 400, 2000, 5000, 40, 5]],
     hours: [[2, 4, '12:00', '23:00'], [5, 6, '12:00', '00:00'], [0, 0, '12:00', '22:00']] }, // Monday closed
   { code: 'NYC', name: 'NOVAFIRE New York', country: 'US', currency: 'USD', timezone: 'America/New_York', dial: '1', lang: 'en', address: 'Lower East Side, New York', lat: 40.7203, lng: -73.9885, phone: '+1 212 000 0000', wa: '12120000000', tax: 8.875,
-    settings: { ...BASE_SETTINGS, delivery_mode: 'radius', payment_methods: ['card'] },
+    settings: { ...BASE_SETTINGS, delivery_mode: 'radius', payment_methods: ['card', 'bank_transfer'] },
     zones: [['Within 3 km', 300, 2000, 5000, 25, 3], ['Within 8 km', 500, 2500, 6000, 40, 8]],
     hours: [[0, 6, '11:00', '23:00']] },
 ];
@@ -54,6 +55,7 @@ const STAFF = [
   ['dispatch@novafire.demo', 'Dispatcher Sana', ['dispatch'], 1, null],
   ['rider1@novafire.demo', 'Rider Ahmed', ['rider'], 1, '923001110001'],
   ['rider2@novafire.demo', 'Rider Hamza', ['rider'], 1, '923001110002'],
+  ['waiter@novafire.demo', 'Waiter Imran', ['waiter'], 1, null],
 ];
 export const DEMO_PASSWORD = 'demo1234';
 
@@ -66,7 +68,7 @@ const FAQ = [
 
 export function seed(db, { reset = false } = {}) {
   if (reset) {
-    for (const t of ['reservations', 'dining_tables', 'assistant_log', 'support_tickets', 'wa_status_events', 'wa_messages', 'payments', 'order_events', 'order_items', 'order_counters', 'orders', 'customers', 'sessions', 'audit_log', 'faq', 'branch_menu', 'menu_items', 'menu_categories', 'delivery_zones', 'hours_overrides', 'opening_hours', 'staff', 'branches', 'app_state']) run(db, `DELETE FROM ${t}`);
+    for (const t of ['payment_proofs', 'invoices', 'reservations', 'dining_tables', 'assistant_log', 'support_tickets', 'wa_status_events', 'wa_messages', 'payments', 'order_events', 'order_items', 'order_counters', 'orders', 'customers', 'sessions', 'audit_log', 'faq', 'branch_menu', 'menu_items', 'menu_categories', 'delivery_zones', 'hours_overrides', 'opening_hours', 'staff', 'branches', 'app_state']) run(db, `DELETE FROM ${t}`);
   }
   if (get(db, 'SELECT id FROM branches LIMIT 1')) return false;
   tx(db, () => {

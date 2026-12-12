@@ -34,7 +34,7 @@ function addEvent(ctx, orderId, actor, from, to, note) {
   run(ctx.db, 'INSERT INTO order_events(order_id,at,actor_type,actor_id,actor_name,from_status,to_status,note) VALUES(?,?,?,?,?,?,?,?)', orderId, T(ctx), actor.type, actor.id, actor.name, from, to, note || null);
 }
 export const getOrder = (ctx, id) => get(ctx.db, 'SELECT * FROM orders WHERE id=?', id);
-function ping(ctx, o, extra = {}) {
+export function ping(ctx, o, extra = {}) {
   ctx.bus && ctx.bus.publish([`staff:${o.branch_id}`, 'staff:*', `track:${o.tracking_token}`], 'order', { id: o.id, order_no: o.order_no, status: o.status, ...extra });
 }
 
@@ -52,7 +52,7 @@ export function notifyStatus(ctx, order, kind, extra = {}) {
     when: order.scheduled_for ? describeInstant(new Date(order.scheduled_for), tz, ctx.now()) : '', ...extra,
   };
   const map = {
-    received: 'order_received', scheduled: 'order_scheduled', payment_pending: 'payment_pending', payment_received: 'payment_received', payment_failed: 'payment_failed',
+    received: 'order_received', scheduled: 'order_scheduled', payment_pending: 'payment_pending', payment_received: 'payment_received', payment_failed: 'payment_failed', bank_pending: 'bank_transfer_pending', proof_rejected: 'bank_proof_rejected', invoice_ready: 'invoice_ready',
     confirmed: 'order_confirmed', preparing: 'order_preparing', dispatched: 'order_dispatched', delivered: 'order_delivered', completed: 'order_completed',
     delayed: 'order_delayed', cancelled: 'order_cancelled', rejected: 'order_rejected',
     ready: order.order_type === 'delivery' ? 'order_ready_delivery' : order.order_type === 'pickup' ? 'order_ready_pickup' : null,
@@ -148,10 +148,17 @@ function validate(ctx, input, branch) {
   }
   const method = String(input.payment_method || 'cod');
   if (!(s.payment_methods || ['cod']).includes(method)) bad('That payment method is not available at this branch.');
+  if (type === 'dine_in' && !['cod', 'bank_transfer'].includes(method)) bad('At the table you can pay by cash or by bank transfer / wallet after your meal.');
   const address = String(input.address || '').trim().slice(0, 250);
   if (type === 'delivery' && address.length < 5) bad('Please enter your delivery address.');
-  const table = String(input.table_no || '').trim().slice(0, 10);
-  if (type === 'dine_in' && !table) bad('Please enter your table number.');
+  let table = '';
+  if (type === 'dine_in') {
+    // Dine-in is only possible by scanning the table's own QR code; a typed table number is not accepted.
+    const qr = input.qr_token ? String(input.qr_token).slice(0, 40) : '';
+    const t = qr && get(ctx.db, 'SELECT * FROM dining_tables WHERE qr_token=? AND active=1', qr);
+    if (!t || t.branch_id !== branch.id) bad('Dine-in orders are placed by scanning the QR code on your table.');
+    table = t.label;
+  }
   let key = input.idempotency_key ? String(input.idempotency_key) : null;
   if (key && !/^[\w.-]{8,80}$/.test(key)) bad('Invalid idempotency key.');
   let scheduled = null;
@@ -215,12 +222,13 @@ export function placeOrder(ctx, input) {
     const orderNo = `${branch.code}-${ymd.slice(5, 7)}${ymd.slice(8, 10)}-${String(n).padStart(3, '0')}`;
     run(ctx.db, 'INSERT INTO customers(phone,name,created_at) VALUES(?,?,?) ON CONFLICT(phone) DO UPDATE SET name=excluded.name', v.phone, v.name, T(ctx));
     const cust = get(ctx.db, 'SELECT id FROM customers WHERE phone=?', v.phone);
-    const online = ONLINE.includes(v.method);
+    const hold = v.method === 'bank_transfer' && v.type !== 'dine_in'; // dine-in pays after the meal: the kitchen never waits
+    const online = ONLINE.includes(v.method) || hold;
     const r = run(ctx.db, `INSERT INTO orders(order_no,tracking_token,branch_id,customer_id,customer_name,phone,order_type,status,payment_method,payment_status,subtotal,delivery_fee,tax,total,currency,
-      address,area,lat,lng,table_no,notes,idempotency_key,fingerprint,scheduled_for,travel_minutes,reject_reason,created_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
+      address,area,lat,lng,table_no,notes,idempotency_key,fingerprint,scheduled_for,travel_minutes,reject_reason,created_at,source) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`,
     orderNo, rid(12), branch.id, cust.id, v.name, v.phone, v.type, reject ? 'rejected' : online ? 'awaiting_payment' : 'pending_review', v.method, reject ? 'none' : online ? 'pending' : 'unpaid',
     subtotal, fee, tax, total, branch.currency, v.type === 'delivery' ? v.address : null, del && del.zone && s.delivery_mode === 'area' ? del.zone.name : v.area, v.lat, v.lng, v.type === 'dine_in' ? v.table : null,
-    v.notes || null, v.key, fp, v.scheduled, del && del.ok ? del.eta : 0, reject, T(ctx));
+    v.notes || null, v.key, fp, v.scheduled, del && del.ok ? del.eta : 0, reject, T(ctx), v.type === 'dine_in' ? 'qr' : 'web');
     const id = Number(r.lastInsertRowid);
     for (const l of lines) run(ctx.db, 'INSERT INTO order_items(order_id,item_id,name,qty,unit_price,line_total) VALUES(?,?,?,?,?,?)', id, l.item_id, l.name, l.qty, l.unit, l.total);
     let o = getOrder(ctx, id);
@@ -233,6 +241,11 @@ export function placeOrder(ctx, input) {
     }
     holdStock(ctx, o, lines);
     o = getOrder(ctx, id);
+    if (hold) {
+      notifyStatus(ctx, o, 'bank_pending', { minutes: ctx.cfg.bankExpiryMin || 180 });
+      ping(ctx, o);
+      return { order: o, bank: true };
+    }
     if (online) {
       const pay = createPayment(ctx, o);
       notifyStatus(ctx, o, 'payment_pending', { pay_url: `${ctx.publicUrl || ''}${pay.pay_url}`, minutes: ctx.cfg.paymentExpiryMin });
@@ -268,7 +281,8 @@ function permitted(actor, o, to) {
   if (st.branch_id != null && st.branch_id !== o.branch_id) return false;
   if (st.roles.includes('admin')) return true;
   switch (to) {
-    case 'confirmed': case 'rejected': case 'preparing': case 'ready': case 'collected': case 'served': return hasRole(st, 'kitchen');
+    case 'confirmed': case 'rejected': case 'preparing': case 'ready': case 'collected': return hasRole(st, 'kitchen');
+    case 'served': return hasRole(st, 'kitchen') || (hasRole(st, 'waiter') && o.order_type === 'dine_in');
     case 'dispatched': return hasRole(st, 'dispatch');
     case 'delivered': return st.roles.includes('rider') && o.rider_id === st.id;
     case 'cancelled': return ['pending_review', 'scheduled', 'awaiting_payment', 'confirmed'].includes(o.status) && (hasRole(st, 'kitchen') || hasRole(st, 'dispatch'));
@@ -306,7 +320,7 @@ export function transition(ctx, orderId, to, actor, { note = null, reason = null
       if (actor.type === 'staff') audit(ctx, actor, 'order.confirm', 'order', o.id, o.order_no);
       return n;
     }
-    if (to === 'preparing') { o = setStatus(ctx, o, to, actor, note, { preparing_at: now }); notifyStatus(ctx, o, 'preparing'); }
+    if (to === 'preparing') { o = setStatus(ctx, o, to, actor, note, { preparing_at: now, ...(o.accepted_at ? {} : { accepted_at: now, accepted_by: actor.type === 'staff' ? actor.staff.name : 'system' }) }); notifyStatus(ctx, o, 'preparing'); }
     else if (to === 'ready') { o = setStatus(ctx, o, to, actor, note, { ready_at: now }); notifyStatus(ctx, o, 'ready'); }
     else if (to === 'dispatched') {
       const eta = new Date(ctx.now().getTime() + Math.max(o.travel_minutes, 5) * 60000).toISOString();
@@ -319,16 +333,16 @@ export function transition(ctx, orderId, to, actor, { note = null, reason = null
       if (o.rider_id) run(ctx.db, "UPDATE staff SET rider_status='available' WHERE id=?", o.rider_id);
       notifyStatus(ctx, o, 'delivered');
     } else if (to === 'collected' || to === 'served') {
-      o = setStatus(ctx, o, to, actor, note, { completed_at: now, ...(o.payment_status === 'unpaid' ? { payment_status: 'paid' } : {}) });
+      o = setStatus(ctx, o, to, actor, note, { completed_at: now, ...(to === 'served' && actor.type === 'staff' ? { served_by: actor.staff.name } : {}) });
       notifyStatus(ctx, o, 'completed');
     } else if (to === 'cancelled' || to === 'rejected') {
       releaseStock(ctx, o);
       let refundNote = '';
       const cols = to === 'cancelled' ? { cancel_reason: text } : { reject_reason: text };
-      if (o.payment_status === 'paid' && ONLINE.includes(o.payment_method)) {
+      if (o.payment_status === 'paid' && (ONLINE.includes(o.payment_method) || o.payment_method === 'bank_transfer')) {
         cols.payment_status = 'refunded';
         run(ctx.db, "UPDATE payments SET status='refunded', updated_at=? WHERE order_id=? AND status='paid'", now, o.id);
-        refundNote = ` Your payment of ${fmtMoney(o.total, o.currency)} will be refunded (sandbox demo: no real money moved).`;
+        refundNote = o.payment_method === 'bank_transfer' ? ` The restaurant will refund ${fmtMoney(o.total, o.currency)} to your account manually.` : ` Your payment of ${fmtMoney(o.total, o.currency)} will be refunded (sandbox demo: no real money moved).`;
       } else if (o.payment_status === 'pending') {
         cols.payment_status = 'none';
         run(ctx.db, "UPDATE payments SET status='expired', updated_at=? WHERE order_id=? AND status='created'", now, o.id);
@@ -434,13 +448,82 @@ export function orderView(ctx, o, { staff = false } = {}) {
     prep_minutes: o.prep_minutes, travel_minutes: o.travel_minutes, delay_notified: !!o.delay_notified, cash_collected: !!o.cash_collected,
     rider: rider && { id: rider.id, name: rider.name, phone: rider.phone }, rider_id: o.rider_id,
     confirmed_at: o.confirmed_at, preparing_at: o.preparing_at, ready_at: o.ready_at, dispatched_at: o.dispatched_at, delivered_at: o.delivered_at,
+    source: o.source, accepted_at: o.accepted_at, accepted_by: o.accepted_by, kitchen_ack_at: o.kitchen_ack_at, served_by: o.served_by, paid_at: o.paid_at, paid_by: o.paid_by, payment_ref: o.payment_ref,
     events: all(ctx.db, 'SELECT at, actor_type, actor_name, from_status, to_status, note FROM order_events WHERE order_id=? ORDER BY id', o.id),
     messages: all(ctx.db, 'SELECT id, template, kind, body, status, attempts, last_error, created_at, sent_at, delivered_at, read_at FROM wa_messages WHERE order_id=? ORDER BY id', o.id),
   };
 }
+
+// ---------- who sees what ----------
+/** admin = everything; ops (dispatch) = operational view; kitchen / waiter / rider get narrow views with NO money fields. */
+export function profileOf(staff) {
+  const r = staff.roles || [];
+  if (r.includes('admin')) return 'admin';
+  if (r.includes('dispatch')) return 'ops';
+  if (r.includes('kitchen')) return 'kitchen';
+  if (r.includes('waiter')) return 'waiter';
+  return 'rider';
+}
+const plainItems = (ctx, id) => all(ctx.db, 'SELECT name, qty FROM order_items WHERE order_id=? ORDER BY id', id);
+/** The order as a given staff member is allowed to see it. Money, payments and customer contact details never reach kitchen or waiter. */
+export function orderViewFor(ctx, o, staff) {
+  const p = profileOf(staff);
+  if (p === 'admin' || p === 'ops') return orderView(ctx, o, { staff: true });
+  const b = get(ctx.db, 'SELECT name, timezone FROM branches WHERE id=?', o.branch_id);
+  const base = { id: o.id, order_no: o.order_no, status: o.status, order_type: o.order_type, table_no: o.table_no, notes: o.notes, items: plainItems(ctx, o.id),
+    created_at: o.created_at, scheduled_for: o.scheduled_for, eta_at: o.eta_at, is_late: !!o.is_late, branch: b };
+  if (p === 'kitchen') return { ...base, prep_minutes: o.prep_minutes, confirmed_at: o.confirmed_at, accepted_at: o.accepted_at, preparing_at: o.preparing_at, ready_at: o.ready_at, acknowledged: !!o.kitchen_ack_at };
+  if (p === 'waiter') return { ...base, ready_at: o.ready_at, served_by: o.served_by };
+  const rider = o.rider_id ? get(ctx.db, 'SELECT id,name,phone FROM staff WHERE id=?', o.rider_id) : null;
+  return { ...base, customer_name: o.customer_name, phone: o.phone, address: o.address, area: o.area, lat: o.lat, lng: o.lng, currency: o.currency,
+    payment_status: o.payment_status, cash_due: o.payment_status === 'unpaid' ? o.total : 0, rider_id: o.rider_id, rider: rider && { id: rider.id, name: rider.name },
+    dispatched_at: o.dispatched_at, delivered_at: o.delivered_at };
+}
+
+/** Kitchen accepts an incoming order and may set the preparation time. */
+export function acceptOrder(ctx, orderId, actor, prepMinutes) {
+  return tx(ctx.db, () => {
+    const o = getOrder(ctx, orderId);
+    if (!o) throw new HttpError(404, 'Order not found.');
+    const st = actor.staff;
+    if (st.branch_id != null && st.branch_id !== o.branch_id) throw new HttpError(403, 'You do not have access to this branch.');
+    if (!(st.roles.includes('admin') || st.roles.includes('kitchen'))) throw new HttpError(403, 'Only the kitchen can accept orders.');
+    if (o.status !== 'confirmed') throw new HttpError(409, 'Only a new, confirmed order can be accepted.');
+    const mins = prepMinutes == null || prepMinutes === '' ? o.prep_minutes : Number(prepMinutes);
+    if (!Number.isInteger(mins) || mins < 5 || mins > 180) throw new HttpError(400, 'Preparation time must be between 5 and 180 minutes.');
+    const now = T(ctx), eta = new Date(ctx.now().getTime() + (mins + (o.order_type === 'delivery' ? o.travel_minutes || 0 : 0)) * 60000).toISOString();
+    run(ctx.db, 'UPDATE orders SET accepted_at=COALESCE(accepted_at,?), accepted_by=COALESCE(accepted_by,?), kitchen_ack_at=COALESCE(kitchen_ack_at,?), prep_minutes=?, eta_at=?, is_late=0 WHERE id=?', now, st.name, now, mins, eta, o.id);
+    addEvent(ctx, o.id, actor, o.status, o.status, `Accepted by kitchen, preparation time ${mins} min`);
+    audit(ctx, actor, 'order.accept', 'order', o.id, `${o.order_no} (${mins} min)`);
+    const n = getOrder(ctx, o.id);
+    ping(ctx, n);
+    return n;
+  });
+}
+/** A staff member confirms they have seen a new order (silences the bell on that order). */
+export function ackOrder(ctx, orderId, actor) {
+  const o = getOrder(ctx, orderId);
+  if (!o) throw new HttpError(404, 'Order not found.');
+  const st = actor.staff;
+  if (st.branch_id != null && st.branch_id !== o.branch_id) throw new HttpError(403, 'You do not have access to this branch.');
+  if (!['admin', 'kitchen'].some((r) => st.roles.includes(r))) throw new HttpError(403, 'Only the kitchen can acknowledge orders.');
+  run(ctx.db, 'UPDATE orders SET kitchen_ack_at=COALESCE(kitchen_ack_at,?) WHERE id=?', T(ctx), o.id);
+  ping(ctx, getOrder(ctx, o.id));
+  return getOrder(ctx, o.id);
+}
 export function trackView(ctx, token) {
   const o = get(ctx.db, 'SELECT * FROM orders WHERE tracking_token=?', token);
-  return o ? orderView(ctx, o) : null;
+  if (!o) return null;
+  const v = orderView(ctx, o);
+  const inv = all(ctx.db, "SELECT token, order_ids FROM invoices WHERE status='sent' AND branch_id=? AND table_no IS ?", o.branch_id, o.table_no).find((i) => j(i.order_ids, []).includes(o.id));
+  if (inv) v.invoice_token = inv.token;
+  if (o.payment_method === 'bank_transfer' || (o.order_type === 'dine_in' && o.payment_status !== 'paid')) {
+    const b = get(ctx.db, 'SELECT settings FROM branches WHERE id=?', o.branch_id);
+    const last = get(ctx.db, 'SELECT status, review_note FROM payment_proofs WHERE order_id=? ORDER BY id DESC LIMIT 1', o.id);
+    const live = !['cancelled', 'rejected'].includes(o.status) && o.payment_status !== 'paid';
+    v.bank = { details: live ? bset(b).bank_details || null : null, proof_status: last ? last.status : null, review_note: last && last.status === 'rejected' ? last.review_note : null, can_submit: live && (!last || last.status !== 'submitted') };
+  }
+  return v;
 }
 
 export function listOrders(ctx, staff, { branch, scope = 'active', status, q, limit = 150 } = {}) {
@@ -452,9 +535,14 @@ export function listOrders(ctx, staff, { branch, scope = 'active', status, q, li
   if (scope === 'active') w.push(`status NOT IN ('${FINAL.join("','")}')`);
   else if (scope === 'done') w.push(`status IN ('${FINAL.join("','")}')`);
   if (status) { w.push('status=?'); p.push(status); }
-  if (q) { w.push('(order_no LIKE ? OR phone LIKE ? OR customer_name LIKE ?)'); p.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  const prof = profileOf(staff);
+  if (prof === 'waiter') w.push("order_type='dine_in'");
+  if (q) {
+    if (prof === 'kitchen' || prof === 'waiter') { w.push('order_no LIKE ?'); p.push(`%${q}%`); } // no searching by customer phone or name
+    else { w.push('(order_no LIKE ? OR phone LIKE ? OR customer_name LIKE ?)'); p.push(`%${q}%`, `%${q}%`, `%${q}%`); }
+  }
   const rows = all(ctx.db, `SELECT * FROM orders ${w.length ? 'WHERE ' + w.join(' AND ') : ''} ORDER BY id DESC LIMIT ${Math.min(Number(limit) || 150, 500)}`, ...p);
-  return rows.map((o) => orderView(ctx, o, { staff: true }));
+  return rows.map((o) => orderViewFor(ctx, o, staff));
 }
 
 /** Admin overview: attention items and today's sales (today = the branch's own local day). */
@@ -468,7 +556,7 @@ export function dashboard(ctx, staff, branchRef) {
     const to = zonedToUtc(addDays(z.ymd, 1), 0, b.timezone).toISOString();
     const today = all(ctx.db, 'SELECT * FROM orders WHERE branch_id=? AND created_at>=? AND created_at<?', b.id, from, to);
     const sold = today.filter((o) => !['cancelled', 'rejected'].includes(o.status));
-    const revenue = today.filter((o) => ['delivered', 'collected', 'served'].includes(o.status)).reduce((a, o) => a + o.total, 0);
+    const revenue = today.filter((o) => o.payment_status === 'paid' && !['cancelled', 'rejected'].includes(o.status)).reduce((a, o) => a + o.total, 0);
     const byType = {}, byStatus = {};
     for (const o of today) { byStatus[o.status] = (byStatus[o.status] || 0) + 1; if (!['cancelled', 'rejected'].includes(o.status)) byType[o.order_type] = (byType[o.order_type] || 0) + 1; }
     const top = all(ctx.db, `SELECT oi.name, SUM(oi.qty) qty, SUM(oi.line_total) revenue FROM order_items oi JOIN orders o ON o.id=oi.order_id
