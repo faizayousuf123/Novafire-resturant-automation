@@ -12,6 +12,7 @@ import * as wa from './notifications.js';
 import * as assistant from './assistant.js';
 import * as rsv from './reservations.js';
 import * as fin from './finance.js';
+import * as screens from './screens.js';
 import { qrSvg } from './qr.js';
 
 const COOKIE = 'nf_session';
@@ -155,7 +156,7 @@ R.post('/api/auth/logout', {}, (c) => { auth.logout(c.ctx, cookieOf(c.req, COOKI
 R.get('/api/auth/me', {}, (c) => ({ staff: c.staff }));
 R.get('/api/demo-accounts', {}, (c) => {
   if (!c.ctx.cfg.demo) throw new HttpError(404, 'Not found.');
-  return { password: 'demo1234', accounts: all(c.ctx.db, 'SELECT email, name, roles FROM staff WHERE active=1 ORDER BY id').map((s) => ({ email: s.email, name: s.name, roles: j(s.roles, []) })) };
+  return { password: 'demo1234', accounts: all(c.ctx.db, "SELECT email, name, roles FROM staff WHERE active=1 AND email NOT LIKE '%@screen.local' ORDER BY id").map((s) => ({ email: s.email, name: s.name, roles: j(s.roles, []) })) };
 });
 
 // ================= staff: orders =================
@@ -339,7 +340,7 @@ R.patch('/api/admin/menu/:branch/:item', { auth: ['admin', 'kitchen'] }, (c) => 
 });
 
 // staff accounts
-R.get('/api/admin/staff', ADM, (c) => all(c.ctx.db, 'SELECT * FROM staff ORDER BY id').filter((s) => c.staff.branch_id == null || s.branch_id === c.staff.branch_id).map((s) => ({ ...auth.publicStaff(s), active: !!s.active })));
+R.get('/api/admin/staff', ADM, (c) => all(c.ctx.db, "SELECT * FROM staff WHERE email NOT LIKE '%@screen.local' ORDER BY id").filter((s) => c.staff.branch_id == null || s.branch_id === c.staff.branch_id).map((s) => ({ ...auth.publicStaff(s), active: !!s.active })));
 R.post('/api/admin/staff', ADM, (c) => {
   const x = c.body, roles = [...new Set(x.roles || [])];
   if (!/^\S+@\S+\.\S+$/.test(x.email || '')) throw new HttpError(400, 'Valid email required.');
@@ -415,6 +416,12 @@ R.get('/api/admin/payments', ADM, (c) => all(c.ctx.db, `SELECT p.ref, p.method, 
 R.get('/api/admin/audit', ADM, (c) => all(c.ctx.db, 'SELECT * FROM audit_log ORDER BY id DESC LIMIT 200'));
 
 // ================= dispatcher =================
+
+// ================= kitchen / waiter screens (private link, no password) =================
+R.post('/api/screen/:token', {}, (c) => { limit(c.ctx, c.ip); const r = screens.open(c.ctx, c.params.token); c.setCookie = `${COOKIE}=${r.token}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${r.maxAge}`; return { ok: true, role: r.role }; });
+R.get('/api/admin/screens', ADM, (c) => screens.listScreens(c.ctx, c.staff, c.ctx.publicUrl || `http://${c.req.headers.host || 'localhost'}`));
+R.get('/api/admin/qr-svg', ADM, (c) => ({ svg: qrSvg(String(c.query.text || '').slice(0, 200), { scale: 6, margin: 2 }) }));
+R.post('/api/admin/screens/rotate', ADM, (c) => screens.rotate(c.ctx, c.staff, c.body.branch_id, String(c.body.role || '')));
 
 // ================= table QR (dine-in) =================
 R.get('/api/qr/:token', {}, (c) => {
@@ -503,7 +510,7 @@ function readBody(req) {
 const PAGES = { '/': 'index.html', '/staff': 'staff/index.html', '/staff/': 'staff/index.html', '/phone': 'phone.html' };
 function serveStatic(ctx, pathname, req, res, headers) {
   if (!['GET', 'HEAD'].includes(req.method)) { res.writeHead(405, headers); return res.end(); }
-  let rel = PAGES[pathname] || (/^\/pay\/[\w-]+$/.test(pathname) ? 'pay.html' : /^\/track\/[\w-]+$/.test(pathname) ? 'track.html' : /^\/t\/[\w-]+$/.test(pathname) ? 'index.html' : /^\/invoice\/[\w-]+$/.test(pathname) ? 'invoice.html' : pathname.slice(1));
+  let rel = PAGES[pathname] || (/^\/pay\/[\w-]+$/.test(pathname) ? 'pay.html' : /^\/track\/[\w-]+$/.test(pathname) ? 'track.html' : /^\/t\/[\w-]+$/.test(pathname) ? 'index.html' : /^\/invoice\/[\w-]+$/.test(pathname) ? 'invoice.html' : /^\/s\/[\w-]+$/.test(pathname) ? 'screen.html' : pathname.slice(1));
   const file = path.resolve(ctx.cfg.publicDir, rel);
   if (!file.startsWith(ctx.cfg.publicDir + path.sep) || !fs.existsSync(file) || !fs.statSync(file).isFile()) { res.writeHead(404, { 'Content-Type': 'text/plain', ...headers }); return res.end('Not found'); }
   const ext = path.extname(file).toLowerCase();

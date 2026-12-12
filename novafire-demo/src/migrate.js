@@ -16,6 +16,10 @@ CREATE TABLE IF NOT EXISTS payment_proofs(
   status TEXT NOT NULL DEFAULT 'submitted',          -- submitted | verified | rejected
   review_note TEXT, reviewed_by TEXT, reviewed_at TEXT, created_at TEXT NOT NULL
 );
+CREATE TABLE IF NOT EXISTS screen_links(
+  id INTEGER PRIMARY KEY, branch_id INTEGER NOT NULL REFERENCES branches(id), role TEXT NOT NULL, staff_id INTEGER NOT NULL REFERENCES staff(id),
+  token TEXT UNIQUE NOT NULL, created_at TEXT NOT NULL, UNIQUE(branch_id, role)
+);
 CREATE TABLE IF NOT EXISTS invoices(
   id INTEGER PRIMARY KEY, branch_id INTEGER NOT NULL REFERENCES branches(id), number TEXT UNIQUE NOT NULL,
   table_no TEXT, order_ids TEXT NOT NULL, lines TEXT NOT NULL,

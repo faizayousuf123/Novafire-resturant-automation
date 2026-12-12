@@ -180,3 +180,26 @@ test('dine-in pay-later: kitchen gets the order at once; transfer proof afterwar
     assert.equal((await t.api('POST', `/api/admin/proofs/${p.id}/verify`, { confirm_amount: total }, admin)).body.payment_status, 'paid');
   } finally { await t.close(); }
 });
+
+test('private kitchen screen link: no password, kitchen-only data, rotates, hidden from staff list', async () => {
+  const t = await boot();
+  try {
+    const admin = await t.login('manager@novafire.demo');
+    assert.equal((await t.api('GET', '/api/admin/screens')).status, 401);
+    const list = (await t.api('GET', '/api/admin/screens', undefined, admin)).body;
+    const k = list.find((s) => s.role === 'kitchen' && s.branch_id === 1), tok = k.url.split('/s/')[1];
+    await t.api('POST', '/api/orders', dine(t));
+    const open = await t.api('POST', `/api/screen/${tok}`, {});
+    assert.equal(open.status, 200);
+    const cookie = open.headers.get('set-cookie').split(';')[0];
+    assert.match(open.headers.get('set-cookie'), /Max-Age=2592000/);
+    const orders = await t.api('GET', '/api/staff/orders?scope=active', undefined, cookie);
+    assert.equal(orders.status, 200); assert.ok(orders.text.includes('T1')); assert.ok(!MONEY.test(orders.text));
+    assert.equal((await t.api('GET', '/api/admin/reports?branch=1', undefined, cookie)).status, 403);
+    assert.ok(!(await t.api('GET', '/api/admin/staff', undefined, admin)).text.includes('screen.local'));
+    assert.ok(!(await t.api('GET', '/api/demo-accounts')).text.includes('screen.local'));
+    assert.equal((await t.api('POST', '/api/admin/screens/rotate', { branch_id: 1, role: 'kitchen' }, admin)).status, 200);
+    assert.equal((await t.api('GET', '/api/staff/orders', undefined, cookie)).status, 401, 'old device signed out');
+    assert.equal((await t.api('POST', `/api/screen/${tok}`, {})).status, 404, 'old link dead');
+  } finally { await t.close(); }
+});

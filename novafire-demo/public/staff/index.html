@@ -498,7 +498,7 @@ async function openDrawer(id, quiet) {
 const waPill = (s) => `<span class="pill ${{ sent: 'blue', delivered: 'ok', read: 'ok', failed: 'bad', queued: 'warn', received: '' }[s] || ''}">${esc(s)}</span>`;
 
 /* ---------- admin ---------- */
-const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['reservations', 'Reservations'], ['tickets', 'Tickets'], ['proofs', 'Payment proofs'], ['bills', 'Table bills'], ['reports', 'Reports'], ['qr', 'Table QR codes'], ['payments', 'Sandbox payments'], ['audit', 'Audit log']];
+const SUBS = [['overview', 'Overview'], ['orders', 'Orders'], ['menu', 'Menu & stock'], ['hours', 'Hours'], ['settings', 'Branch settings'], ['staff', 'Staff'], ['notifs', 'Notifications'], ['reservations', 'Reservations'], ['tickets', 'Tickets'], ['proofs', 'Payment proofs'], ['bills', 'Table bills'], ['reports', 'Reports'], ['screens', 'Kitchen & waiter screens'], ['qr', 'Table QR codes'], ['payments', 'Sandbox payments'], ['audit', 'Audit log']];
 const AUTO = new Set(['overview', 'orders', 'notifs', 'tickets', 'payments', 'reservations', 'proofs']);
 async function renderAdmin(full) {
   const sn = $('#subnav');
@@ -783,6 +783,16 @@ ADMIN.reports = {
       const csv = ['order_no,created_at,customer,phone,table,type,source,status,payment_method,payment_status,total_minor_units'].concat(r.orders.map((o) => [o.order_no, o.created_at, o.customer, o.phone, o.table, o.type, o.source, o.status, o.payment_method, o.payment_status, o.total].map(q).join(','))).join('\n');
       const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv' })); a.download = `novafire-orders-${r.from}_${r.to}.csv`; a.click();
     });
+  },
+};
+ADMIN.screens = {
+  async render() {
+    const rows = await api('GET', '/api/admin/screens');
+    $('#view').innerHTML = `<div class="panel" style="margin-bottom:12px"><b>No logins for the kitchen or waiters.</b><div class="mut">Open the link once on the kitchen tablet / waiter phone (or scan it) and that device stays signed in for 30 days. The kitchen screen shows only table, food, quantity and instructions, with the new-order bell. It never shows prices or customer details. If a device is lost, press <b>New link</b>: the old link and every device using it stop working.</div></div>
+    <div class="tw"><table><tr><th>Branch</th><th>Screen</th><th>Private link</th><th></th></tr>${rows.map((r) => `<tr><td>${esc(r.branch)}</td><td><b>${esc(r.role === 'kitchen' ? 'Kitchen' : 'Waiter')}</b></td><td style="word-break:break-all"><small>${esc(r.url)}</small></td><td class="racts"><button class="btn sm pri" data-cp="${esc(r.url)}">Copy link</button><button class="btn sm" data-qr="${esc(r.url)}">Show QR</button><button class="btn sm ghost" data-rot="${r.branch_id}|${r.role}">New link</button></td></tr>`).join('')}</table></div>`;
+    $$('[data-cp]').forEach((x) => (x.onclick = async () => { try { await navigator.clipboard.writeText(x.dataset.cp); toast('Link copied', 'ok', 2000); } catch { prompt('Copy this link', x.dataset.cp); } }));
+    $$('[data-qr]').forEach((x) => (x.onclick = () => safe(async () => { const r = await api('GET', '/api/admin/qr-svg?text=' + encodeURIComponent(x.dataset.qr)); modal('Scan with the kitchen / waiter phone', `<div style="background:#fff;padding:10px;border-radius:10px;width:260px;margin:auto">${r.svg}</div>`, 'Close', async () => {}); })));
+    $$('[data-rot]').forEach((x) => (x.onclick = () => { const [b, role] = x.dataset.rot.split('|'); modal('Make a new link?', '<div class="mut">The old link stops working and every device using it is signed out. You must open the new link on those devices.</div>', 'Make new link', async () => { await api('POST', '/api/admin/screens/rotate', { branch_id: Number(b), role }); toast('New link ready', 'ok'); this.render(); }, { danger: true }); }));
   },
 };
 ADMIN.qr = {

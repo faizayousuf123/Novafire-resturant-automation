@@ -407,7 +407,7 @@ $('#links').innerHTML='<a href="#home" data-r="home">Home</a>'+CATS.map(c=>'<a h
 function footer(){$('#foot').innerHTML='<div><a class="logo" href="#home"><b>NOVA<i style="color:var(--hot)">FIRE</i></b></a><p>Fire-cooked steaks, smash burgers, stone-fired pizza and warm sweets. Order for delivery, pickup or dine-in.</p></div>'+
 '<div><h4>Menu</h4><ul>'+CATS.map(c=>'<li><a href="#'+c.id+'">'+c.name+'</a></li>').join('')+'</ul></div>'+
 '<div><h4>Contact</h4><ul><li>'+CFG.phone+'</li><li>'+CFG.email+'</li><li>'+CFG.city+'</li><li>Open '+CFG.hours+'</li><li><a href="https://'+CFG.fb+'" target="_blank" rel="noopener">Facebook: '+CFG.fb.split('/')[1]+'</a></li><li><a href="https://'+CFG.ig+'" target="_blank" rel="noopener">Instagram: '+CFG.ig.split('/')[1]+'</a></li></ul></div>'+
-'<div class="copy"><span>© 2026 NOVAFIRE. All rights reserved. <a href="/staff" style="text-decoration:underline">Staff app</a> · <a href="/phone" style="text-decoration:underline">WhatsApp demo phone</a></span><span>Prices in '+CUR+'.'+(LIVE?'':' Delivery fee '+money(CFG.fee)+', free above '+money(CFG.free)+'.')+'</span></div>';}
+'<div class="copy"><span>© 2026 NOVAFIRE. Designed &amp; created by Faizal Yousuf. All rights reserved. <a href="/staff" style="text-decoration:underline">Staff app</a> · <a href="/phone" style="text-decoration:underline">WhatsApp demo phone</a></span><span>Prices in '+CUR+'.'+(LIVE?'':' Delivery fee '+money(CFG.fee)+', free above '+money(CFG.free)+'.')+'</span></div>';}
 footer();
 
 /* effects */

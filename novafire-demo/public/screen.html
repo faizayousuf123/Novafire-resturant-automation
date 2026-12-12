@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>NOVAFIRE screen</title>
+<style>body{margin:0;background:#0b0c10;color:#fff;font-family:system-ui,Segoe UI,Arial,sans-serif;display:grid;place-items:center;min-height:100vh;text-align:center;padding:16px}b{color:#c9ff3b}</style></head>
+<body><div id="m"><h2>NOVAFIRE <b>screen</b></h2><p>Opening…</p></div>
+<script>
+const t=location.pathname.split('/').filter(Boolean).pop();
+fetch('/api/screen/'+encodeURIComponent(t),{method:'POST',headers:{'Content-Type':'application/json'},body:'{}'}).then(async r=>{
+  const j=await r.json().catch(()=>({}));
+  if(r.ok)location.replace('/staff');else document.getElementById('m').innerHTML='<h2>Link not valid</h2><p>'+(j.error||'Ask the manager for a new link.').replace(/</g,'&lt;')+'</p>';
+}).catch(()=>{document.getElementById('m').innerHTML='<h2>Cannot reach the server</h2>'});
+</script></body></html>
